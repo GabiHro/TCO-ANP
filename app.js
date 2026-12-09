@@ -58,7 +58,7 @@ const known=id=>(S.cards[id]||{b:0}).b>=3;
 function zileP(t){const d=Math.ceil((t-Date.now())/ZI);return d}
 function renderAcasa(){
  const a=POST.termen?zileP(POST.termen.getTime()):0, b=zileP(PRIMA_PROBA.getTime());
- if($("#cd1"))$("#cd1").innerHTML=a>0?`${a}<small>zile rămase</small>`:'<span class="red" style="font-size:28px">termen expirat</span>';
+ if($("#cd1"))$("#cd1").innerHTML=!POST.termen?"–":a>0?`${a}<small>zile rămase</small>`:'<span class="red" style="font-size:28px">termen expirat</span>';
  $("#cd2").innerHTML=b>0?`${b}<small>zile de studiu</small>`:'<span style="font-size:28px">a început</span>';
  const qs=Object.values(S.q);const ok=qs.filter(x=>x.ok).length;
  $("#cd3").innerHTML=qs.length?`${Math.round(ok*100/qs.length)}%<small>din ${qs.length}</small>`:'0<small>încă nicio grilă</small>';
@@ -184,9 +184,9 @@ function renderQ(){
  if(Q.i>=Q.list.length){Q.mode==="sim"?finishSim():finishAnt();return}
  const gi=Q.list[Q.i], g=GRILE[gi], ord=Q.order[gi], a=Q.ans[gi], showFb=Q.mode!=="sim"&&a!==undefined;
  const head=`<div class="row" style="justify-content:space-between"><span class="lbl">Întrebarea ${Q.i+1} din ${Q.list.length} · ${esc(srcName(g.s))} · ${esc(g.r)}</span>${Q.mode==="sim"?`<span class="lbl">Timp: <b id="tm">${fmt(Q.end-Date.now())}</b></span>`:""}</div>`;
- const opts=ord.map(k=>{let cl="opt";if(showFb){if(k===g.a)cl+=" ok";else if(k===a)cl+=" bad"}else if(Q.mode==="sim"&&a===k)cl+=" ok";return `<button class="${cl}" data-opt="${k}" ${showFb?"disabled":""}>${esc(g.o[k])}</button>`}).join("");
+ const opts=ord.map(k=>{let cl="opt";if(showFb){if(k===g.a)cl+=" ok";else if(k===a)cl+=" bad"}else if(Q.mode==="sim"&&a===k)cl+=" sel";return `<button class="${cl}" data-opt="${k}" ${Q.mode==="sim"?`aria-pressed="${a===k}"`:""} ${showFb?"disabled":""}>${esc(g.o[k])}</button>`}).join("");
  const fb=showFb?`<div class="exp"><b class="${a===g.a?"":"red"}">${a===g.a?"Corect.":"Greșit."}</b> ${esc(g.e)}</div>`:"";
- const nav=`<div class="row" style="margin-top:12px">${Q.i>0&&Q.mode==="sim"?'<button class="ghost" data-nav="-1">Înapoi</button>':""}<button data-nav="1" ${Q.mode!=="sim"&&a===undefined?"disabled":""}>${Q.i===Q.list.length-1?"Termină":"Următoarea"}</button>${Q.mode==="sim"?'<button class="ghost" data-nav="fin">Predă lucrarea</button>':""}</div>`;
+ const nav=`<div class="row" style="margin-top:12px">${Q.i>0&&Q.mode==="sim"?'<button class="ghost" data-nav="-1">Înapoi</button>':""}${Q.mode==="sim"&&Q.i===Q.list.length-1?"":`<button data-nav="1" ${Q.mode!=="sim"&&a===undefined?"disabled":""}>${Q.i===Q.list.length-1?"Termină":"Următoarea"}</button>`}${Q.mode==="sim"?'<button class="ghost" data-nav="fin">Predă lucrarea</button>':""}</div>`;
  $("#gr").innerHTML=`<div class="box">${head}<h3 style="margin-top:10px;font-size:19px">${esc(g.q)}</h3><div class="opts">${opts}</div>${fb}${nav}</div>`;
 }
 $("#gr").addEventListener("click",e=>{
@@ -621,5 +621,5 @@ syncExCards();
 /* înălțimea antetului fix, pentru casetele „lipicioase” (cronometru, punctaj) */
 const hdr=document.querySelector("header");if(hdr&&window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty("--hh",(hdr.offsetHeight+8)+"px")).observe(hdr);
 addEventListener("hashchange",route);route();
-if(!LEGI.docs.length)document.querySelector("main").insertAdjacentHTML("afterbegin",'<div class="warnbox">Nu s-au putut încărca textele legale (date/legi.js). Verifică dacă folderul „date” este lângă index.html.</div>');
+if(!LEGI.docs.length||!window.POST)document.querySelector("main").insertAdjacentHTML("afterbegin",'<div class="warnbox"><b>Lipsesc fișierele aplicației.</b> Nu s-au putut încărca datele din folderul „date” (textele legale, grilele, configurarea postului), așa că termenele și cifrele de mai jos nu sunt corecte. Verifică dacă folderul „date”, cu subfolderele „pct” și „evid”, este lângă index.html (pe GitHub: în același loc cu index.html), apoi redeschide aplicația cu internet.</div>');
 }
