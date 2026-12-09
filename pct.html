@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d3c8f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Concurs ANP">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Concurs ofițer PCT</title>
+<meta name="claude:search" content="Aplicație de învățare pentru concursul de ofițer prevenirea criminalității și terorismului (PCT) în poliția penitenciară: cititor pentru bibliografia PCT, grile, spețe și examen după modelul subiectelor ANP, flashcarduri, ghid de interviu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, studios, încurajator — un caiet de pregătire, nu un afiș.
+   IDEA: catalogul școlar al profesorului: rânduri liniate, note, corecturi cu pixul roșu.
+   PICTURE: pe prima pagină, „catalogul” surselor din bibliografie cu progresul fiecăreia și numărătoarea inversă.
+   COLOUR and TYPE: cerneală albastră #1d3c8f pe hârtie albă, linii albastru-pal, accent pix roșu #d7263d; Lexend + Source Sans 3.
+   LAYOUT: bară de file sus, conținut până la 1100px, coloane care se stivuiesc sub 720px. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1630);--paper:light-dark(#f6f8fd,#16204a);--ink:light-dark(#14213d,#e8edfb);
+ --mute:light-dark(#5a6687,#a8b3d6);--blue:light-dark(#1d3c8f,#8fb0ff);--blue2:light-dark(#dfe7fb,#24326b);
+ --line:light-dark(#d6dff3,#2c3a75);--red:light-dark(#d7263d,#ff6b7d);--ok:light-dark(#1d7a46,#5fd394);--warn:light-dark(#a35c00,#f2b25c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Lexend,system-ui,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .5em}
+h1{font-size:clamp(28px,4.4vw,44px);font-weight:700;color:var(--blue)}
+h2{font-size:clamp(22px,3vw,30px);font-weight:600}
+h3{font-size:18px;font-weight:600}
+a{color:var(--blue)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--blue)}
+nav{display:flex;gap:4px;overflow-x:auto;padding:8px 0;scrollbar-width:thin}
+nav a{flex:none;text-decoration:none;color:var(--ink);padding:10px 14px;border-radius:8px;font-weight:600;min-height:44px;display:flex;align-items:center}
+nav a[aria-current=page]{background:var(--blue);color:var(--bg)}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+main{padding:28px 0 64px}
+section[data-v]{display:none}section[data-v].on{display:block}
+.lede{color:var(--mute);max-width:70ch;margin:0 0 20px}
+.ruled{background:var(--paper);background-image:repeating-linear-gradient(transparent 0 31px,var(--line) 31px 32px);border-left:3px solid var(--red);border-radius:6px;padding:16px 18px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.box{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px}
+.count{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 24px}
+.count .box{flex:1 1 220px}
+.big{font-family:Lexend,sans-serif;font-size:clamp(40px,7vw,64px);font-weight:700;color:var(--blue);line-height:1}
+.big small{font-size:18px;color:var(--mute);font-weight:500;margin-left:6px}
+.lbl{color:var(--mute);font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:15.5px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:Lexend,sans-serif;font-weight:600;font-size:14px;color:var(--mute)}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:var(--blue2);border-radius:4px;overflow:hidden;margin-top:6px;min-width:60px}
+.bar i{display:block;height:100%;background:var(--blue)}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
+.t-ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.t-warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.t-bad{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
+.red{color:var(--red)}
+button,.btn{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:8px;border:2px solid var(--blue);background:var(--blue);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--blue)}
+button:disabled{opacity:.45;cursor:default}
+select,input[type=search],textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:90px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>*{flex:0 1 auto}
+.split{display:grid;grid-template-columns:260px minmax(0,1fr);gap:20px}
+.side{display:flex;flex-direction:column;gap:6px}
+.side button{text-align:left;background:transparent;color:var(--ink);border:1px solid var(--line)}
+.side button.on{background:var(--blue);color:var(--bg);border-color:var(--blue)}
+.art{border-bottom:1px solid var(--line);padding:14px 0}
+.art h4{font-family:Lexend,sans-serif;font-size:16px;margin:0 0 6px;display:flex;gap:10px;justify-content:space-between;align-items:baseline}
+.art p{margin:4px 0}
+.art .nota{font-size:13.5px;color:var(--mute)}
+.art.read h4 span:first-child::after{content:" ✓";color:var(--ok)}
+.hd{font-family:Lexend,sans-serif;font-weight:600;color:var(--blue);margin:22px 0 4px;font-size:15px}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line);cursor:pointer}
+.chk input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--blue)}
+.card{min-height:220px;display:flex;flex-direction:column;gap:12px;justify-content:space-between}
+.card .q{font-size:18px}
+.ans{border-top:2px dashed var(--line);padding-top:12px;max-height:340px;overflow:auto}
+.opts{display:grid;gap:8px;margin:12px 0}
+.opt{text-align:left;background:var(--bg);color:var(--ink);border:2px solid var(--line);font-weight:400}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--bg))}
+.opt.bad{border-color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--bg))}
+.exp{border-left:3px solid var(--red);padding:8px 12px;background:var(--paper);border-radius:0 8px 8px 0}
+.warnbox{border:2px solid var(--red);border-radius:10px;padding:12px 16px;margin:12px 0;background:color-mix(in srgb,var(--red) 6%,var(--bg))}
+.mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:inherit}
+.scroll{overflow-x:auto}
+.muted{color:var(--mute)}
+.psiGrid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;max-width:520px}
+.pc{min-height:40px;padding:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);font:500 20px/1 "Source Sans 3",system-ui,sans-serif;border-radius:6px}
+.pc.on{background:var(--blue2);border:2px solid var(--blue);color:var(--blue);text-decoration:line-through}
+.opt.sel{border-color:var(--blue);background:var(--blue2)}
+.spCaz{white-space:pre-wrap;font-size:17px}
+.spTip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.spTip button{min-height:40px;padding:6px 12px}
+.spList{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.spItem{text-align:left;background:var(--paper);color:var(--ink);border:1px solid var(--line);font-weight:400;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.spItem b{font-family:Lexend,sans-serif;font-weight:600}
+.psiOpt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:420px}
+@media(max-width:720px){.split{grid-template-columns:1fr}.side{flex-direction:row;overflow-x:auto}.side button{flex:none}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .5s}}
+.posturi{display:flex;gap:6px;padding:8px 0 0;overflow-x:auto}
+.posturi a{flex:1 1 0;min-width:max-content;text-decoration:none;font-family:Lexend,sans-serif;font-weight:600;font-size:14.5px;line-height:1.25;padding:8px 14px;border:2px solid var(--blue);border-bottom:none;border-radius:10px 10px 0 0;color:var(--blue);background:var(--bg);min-height:44px;display:flex;align-items:center;gap:8px}
+.posturi a small{display:block;font-family:"Source Sans 3",system-ui,sans-serif;font-weight:400;font-size:12.5px;color:var(--mute)}
+.posturi a[aria-current=page]{background:var(--blue);color:var(--bg)}
+.posturi a[aria-current=page] small{color:color-mix(in srgb,var(--bg) 80%,transparent)}
+@media(max-width:560px){.posturi a small{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="wrap"><div class="posturi" role="navigation" aria-label="Postul pentru care înveți">
+ <a href="index.html?post=prof" data-post="prof"><span>Profesor – reintegrare<small>reintegrare socială · anunț 49192/2026</small></span></a>
+ <a href="pct.html" data-post="pct" aria-current="page"><span>Ofițer PCT<small>prevenirea criminalității și terorismului</small></span></a>
+ <a href="evid.html" data-post="evid"><span>Profesor – evidență<small>evidență deținuți · anunț 49192/2026</small></span></a>
+</div><nav id="nav">
+ <a href="#acasa">Acasă</a><a href="#plan">Plan de studiu</a><a href="#concurs">Concursul</a><a href="#psihologic">Testare psihologică</a><a href="#citeste">Citește</a><a href="#carduri">Flashcarduri</a><a href="#grile">Grile</a><a href="#spete">Spețe</a><a href="#examen">Examen final</a><a href="#calculator">Proba calculator</a><a href="#interviu">Interviu</a>
+</nav></div></header>
+<main class="wrap">
+
+<section data-v="acasa">
+ <h1>Ofițer prevenirea criminalității și terorismului (PCT)</h1>
+ <p class="lede">Anunț ANP nr. 49190 din 03.12.2026 · concurs de trecere a agenților în categoria ofițerilor · 5 posturi unice de ofițer PCT: Penitenciarul Brăila, Penitenciarul Craiova-Pelendava, Penitenciarul Tulcea, Centrul de Detenție Brăila-Tichilești, Centrul Educativ Târgu Ocna.</p>
+ <div class="count">
+  <div class="box"><div class="lbl">Termen depunere dosar: 24.12.2026, ora 15:00</div><div class="big" id="cd1">–</div></div>
+  <div class="box"><div class="lbl">Prima probă: nu mai devreme de 18.01.2027</div><div class="big" id="cd2">–</div></div>
+  <div class="box"><div class="lbl">Grile rezolvate corect (ultima încercare)</div><div class="big" id="cd3">–</div></div>
+ </div>
+ <div class="box" id="azi" style="margin-bottom:22px"></div>
+ <div class="box" id="comunBox" style="margin-bottom:22px"></div>
+ <div class="row" style="margin-bottom:18px"><button id="sesiune" class="ghost">10 grile rapide</button><span class="muted" id="sesInfo"></span></div>
+ <h2>Catalogul tău de studiu</h2>
+ <div class="scroll"><table class="stack" id="catalog"><thead><tr><th>Sursa din bibliografie</th><th>Citit</th><th>Flashcarduri știute</th><th>Grile corecte</th><th>În aplicație</th></tr></thead><tbody></tbody></table></div>
+ <h2>Progresul tău pe mai multe dispozitive</h2>
+ <div class="box" id="prog">
+  <p style="margin-top:0">Progresul (articole citite, flashcarduri, grile, examene, notițe) se păstrează doar în browserul în care înveți. Ca să continui pe alt dispozitiv, salvează-l într-un fișier și încarcă fișierul acolo. Fișierul îl poți trimite pe telefon prin e-mail, WhatsApp sau un stick.</p>
+  <div class="row"><button id="progExp">Salvează progresul în fișier</button><button class="ghost" id="progImpB">Încarcă progresul din fișier</button><input type="file" id="progImp" accept=".json,application/json" hidden></div>
+  <details style="margin-top:12px"><summary class="muted">Dacă descărcarea sau încărcarea nu merge: copiază și lipește progresul ca text</summary>
+   <p class="muted" style="font-size:14px">Pe dispozitivul vechi: „Copiază progresul”, apoi trimite-ți textul (de exemplu într-un mesaj către tine). Pe dispozitivul nou: lipește textul în casetă și apasă „Încarcă din text”.</p>
+   <textarea id="progTxt" placeholder="Textul progresului apare sau se lipește aici" style="min-height:90px"></textarea>
+   <div class="row" style="margin-top:8px"><button class="ghost" id="progCopy">Copiază progresul</button><button class="ghost" id="progLoad">Încarcă din text</button></div>
+  </details>
+  <p class="muted" id="progInfo" style="font-size:14px;margin-bottom:0"></p>
+ </div>
+</section>
+
+<section data-v="plan">
+ <h1>Plan de studiu</h1>
+ <p class="lede">Bibliografia PCT din anunțul nr. 49190/2026, împărțită pe zile până la prima probă (cel mai devreme 18.01.2027). Citirea se încheie cu 10 zile înainte; ultimele 10 zile sunt pentru recapitulare și examene de probă. Planul se recalculează în fiecare zi după ce bifezi articolele citite.</p>
+ <div class="box" id="azi2" style="margin-bottom:22px"></div>
+ <div id="plan"></div>
+</section>
+
+<section data-v="concurs">
+ <h1>Ce cere concursul</h1>
+ <p class="lede">Rezumat din <a href="https://anp.gov.ro/blog/concurs-de-trecere-a-agentilor-in-categoria-ofiterilor-de-politie-penitenciara-sectorul-prevenirea-criminalitatii-si-terorismului/">Anunțul ANP nr. 49190 din 03.12.2026</a> și din anexele lui. Te poți înscrie la un singur post. Concursul se ține la Penitenciarul București-Rahova (sau în altă locație din zonă).</p>
+ <div class="warnbox"><b>Calendar.</b> Dosarul complet se depune la unitatea care are postul, până la <b>24.12.2026, ora 15:00</b>. Urmează verificarea dosarelor (3 zile lucrătoare, contestație într-o zi), testarea psihologică programată de ANP (contestație în 2 zile lucrătoare), apoi adeverința medicală în 5 zile lucrătoare de la rezultatul „apt”. <b>Prima probă: nu mai devreme de 18.01.2027.</b> Planificarea probelor se afișează pe site-ul unității și al ANP.</div>
+ <div class="grid">
+  <div class="box"><h3>Ce face un ofițer PCT (descrierea postului)</h3><ul>
+   <li>identifică și previne faptele de criminalitate, criminalitate organizată, terorism și corupție și evenimentele care pun în pericol siguranța detenției</li>
+   <li>identifică încălcările comise de personal: tortură, tratamente degradante, corupție</li>
+   <li>identifică deținuții care plănuiesc acțiuni violente sau au legături cu grupări teroriste ori de crimă organizată</li>
+   <li>informează prompt conducerea; cooperează cu organele de urmărire penală și cu sistemul de securitate națională</li>
+   <li>sprijină protecția martorilor aflați în detenție; urmărește respectarea regulilor privind informațiile clasificate</li>
+   <li>analizează evenimentele negative și verifică sesizările privind personalul</li></ul></div>
+  <div class="box"><h3>Condiții (anunțul 49190/2026)</h3><ul>
+   <li>studii superioare cu licență în: științe militare, informații și ordine publică; drept; științe administrative; științe economice; științe ale comunicării (jurnalism, relații publice, științe ale informării); sociologie; psihologie</li>
+   <li>operare calculator nivel I (probă eliminatorie)</li>
+   <li>autorizație de acces la informații clasificate, la nivelul prevăzut pentru post</li>
+   <li>vechime efectivă în poliția penitenciară de minimum 2 ani</li>
+   <li>calificativ cel puțin „foarte bun” la ultima evaluare anuală</li>
+   <li>fără sancțiune disciplinară în curs; să nu fii pus la dispoziție (cu excepția celor neîncadrați din cauze neimputabile)</li>
+   <li>„apt” medical și „apt” la testarea psihologică</li></ul></div>
+  <div class="box"><h3>Probele</h3><ol>
+   <li><b>Proba practică la calculator</b> – eliminatorie</li>
+   <li><b>Interviul</b> – ADMIS/RESPINS</li>
+   <li><b>Proba scrisă</b> – cunoștințele specifice postului, din bibliografia din Anexa 2; modalitatea o stabilește comisia</li></ol>
+   <p class="muted">Ordinea din Anexa 2 la anunț. Înainte: verificarea dosarelor și testarea psihologică. Normele probei la calculator și metodologia interviului: Anexa 4.</p></div>
+ </div>
+ <h2 style="margin-top:28px">Surse oficiale</h2>
+ <ul>
+  <li><a href="https://anp.gov.ro/blog/concurs-de-trecere-a-agentilor-in-categoria-ofiterilor-de-politie-penitenciara-sectorul-prevenirea-criminalitatii-si-terorismului/">Pagina concursului PCT 2026 pe anp.gov.ro</a></li>
+  <li>Anunțul 49190/2026: <a href="https://anp.gov.ro/wp-content/uploads/2026/12/Anuntul-de-concurs-9.pdf">anunțul</a> · <a href="https://anp.gov.ro/wp-content/uploads/2026/12/Anexa-nr.-1-7.pdf">Anexa 1 – posturile</a> · <a href="https://anp.gov.ro/wp-content/uploads/2026/12/Anexa-nr.-2-bibliografie-6.pdf">Anexa 2 – condiții, probe, bibliografie</a> · <a href="https://anp.gov.ro/wp-content/uploads/2026/12/Anexa-nr.-3-9.pdf">Anexa 3 – prezentarea postului</a> · <a href="https://anp.gov.ro/wp-content/uploads/2026/12/Anexa-nr.-4-9.pdf">Anexa 4 – interviu și calculator</a> · <a href="https://anp.gov.ro/wp-content/uploads/2026/12/Anexa-nr.-5-8.pdf">Anexa 5 – contacte</a></li>
+  <li>Formulare: <a href="https://anp.gov.ro/wp-content/uploads/2023/04/cerere-de-inscriere.pdf">cererea de înscriere</a> · <a href="https://anp.gov.ro/wp-content/uploads/2023/04/opis.pdf">opisul</a></li>
+  <li>Contacte resurse umane: Brăila – pbraila@anp.gov.ro, 0239/619.314 · Craiova-Pelendava – ppelendava@anp.gov.ro · Tulcea – ptulcea@anp.gov.ro · Brăila-Tichilești – pmttichilesti@anp.gov.ro · Târgu Ocna – crtgocna@anp.gov.ro (telefoanele, în Anexa 5); întrebări nelămurite: anp-dmru@anp.gov.ro</li>
+  <li class="muted">Concursurile PCT anterioare (modele de subiecte):</li>
+  <li><a href="https://anp.gov.ro/blog/concurs-de-trecere-a-agentilor-in-categoria-ofiterilor-de-politie-penitenciara-17-posturi-prevenirea-criminalitatii-si-terorismului/">Concurs de trecere a agenților în categoria ofițerilor – 17 posturi PCT</a></li>
+  <li><a href="https://anp.gov.ro/blog/concurs-de-trecere-a-agentilor-in-categoria-ofiterilor-de-politie-penitenciara-14-posturi-prevenirea-criminalitatii-si-terorismului/">Concurs de trecere a agenților în categoria ofițerilor – 14 posturi PCT</a></li>
+  <li><a href="https://anp.gov.ro/blog/concurs-pentru-ocuparea-unui-post-de-sef-birou-prevenirea-criminalitatii-si-terorismului-penitenciarul-bucuresti-rahova/">Concurs pentru postul de șef birou PCT – Penitenciarul București-Rahova</a></li>
+  <li>Bibliografii: <a href="https://anp.gov.ro/wp-content/uploads/2021/10/Anexa-nr.-2-4.pdf">anexa 2021</a> · <a href="https://anp.gov.ro/wp-content/uploads/2022/06/Anexa-nr.-2-5.pdf">anexa 2022</a> · <a href="https://anp.gov.ro/wp-content/uploads/2023/03/Anexa-nr.1.pdf">anexa 2023 (șef birou)</a></li>
+ </ul>
+ <h2 style="margin-top:28px">Dosarul de candidat (anunțul 49190/2026)</h2>
+ <div id="dosar"></div>
+ <h2 style="margin-top:28px">Bibliografia și ce conține aplicația</h2>
+ <div class="scroll"><table class="stack" id="biblio"><thead><tr><th>Nr.</th><th>Sursa și partea cerută</th><th>În aplicație</th><th>Observații</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section data-v="psihologic">
+ <h1>Testarea psihologică</h1>
+ <p class="lede">Probă eliminatorie, susținută după verificarea dosarelor și înaintea probelor de concurs. Nu primești notă: ești declarat „apt” sau „inapt”. O organizează Serviciul Psihologia Personalului din ANP.</p>
+ <div class="warnbox"><b>Testele reale nu sunt publice.</b> Regulamentul ANP spune că instrumentele de evaluare se stabilesc printr-un proces-verbal clasificat „secret de serviciu” (art. 58). Nici profilul psihoprofesional al postului, care împarte cerințele între testare și interviu, nu este public. Exercițiile de mai jos le-am scris eu, ca încălzire generală: nu sunt testele ANP și nu prezic rezultatul.</div>
+ <h2>Ce știm sigur</h2>
+ <div class="grid">
+  <div class="box"><h3>Înainte</h3><ul style="padding-left:20px;margin:0">
+   <li>La resurse umane semnezi un formular de informare; fără el nu ești programat (art. 11).</li>
+   <li>Programările și rezultatele se afișează pe site-ul ANP și al unității organizatoare.</li>
+   <li>Personalul în activitate din sistem este scutit de taxa de evaluare, pe baza unui document doveditor (art. 10).</li>
+   <li>Dacă nu poți ajunge, ceri reprogramare înainte de data stabilită, prin resurse umane (art. 13).</li></ul></div>
+  <div class="box"><h3>În ziua testării</h3><ul style="padding-left:20px;margin:0">
+   <li>Vii la ora programată, cu actul de identitate și dovada taxei sau a scutirii; altfel programarea se anulează (art. 13).</li>
+   <li>Vii odihnit: cerința e scrisă chiar în formularul de informare.</li>
+   <li>Evaluarea constă în probe psihologice standardizate, aplicate după normele Colegiului Psihologilor.</li>
+   <li>Dacă în timpul probelor apare ceva care te împiedică să continui, poți cere în scris reevaluarea, o singură dată, până la finalul evaluării (art. 14).</li></ul></div>
+  <div class="box"><h3>După</h3><ul style="padding-left:20px;margin:0">
+   <li>Primești avizul psihologic: admis sau respins („apt”/„inapt” în anunț).</li>
+   <li>Poți contesta o singură dată, în 2 zile lucrătoare de la afișare. Contestația o soluționează alți psihologi decât cei care te-au evaluat.</li>
+   <li>Avizul este valabil 6 luni pentru posturi cu același profil psihoprofesional (art. 15).</li>
+   <li>Dacă ești „apt”, în 5 zile lucrătoare depui adeverința medicală de la medicul unității.</li></ul></div>
+ </div>
+ <h2 style="margin-top:24px">Sfaturi practice</h2>
+ <div class="ruled"><ul style="padding-left:20px;margin:0">
+  <li>Dormi bine în noaptea dinainte, mănâncă ușor și ia-ți ochelarii, dacă porți.</li>
+  <li>Nu lua sedative sau medicamente noi fără sfatul medicului. Dacă ești bolnav sau epuizat, cere reprogramare din timp.</li>
+  <li>Citește instrucțiunile și exemplele până la capăt; dacă ceva nu e clar, întreabă înainte de start.</li>
+  <li>La probele cu timp lucrează într-un ritm constant și nu te bloca la un singur item; greșelile contează, nu doar viteza.</li>
+  <li>La chestionarele de personalitate nu există răspunsuri „bune”. Răspunde sincer și consecvent: chestionarele au scale care observă răspunsurile aranjate, iar acestea te dezavantajează.</li>
+  <li>„Modelele de test ANP” de pe internet nu sunt testele reale. Nu te baza pe ele.</li>
+ </ul></div>
+ <p class="muted" style="font-size:14px">Surse: anunțurile ANP pentru concursurile de trecere agenți → ofițeri; Regulamentul privind activitățile de psihologia personalului în sistemul administrației penitenciare, aprobat prin decizia directorului general al ANP din 2012 (art. 10–16, art. 58, Anexa 1); OMJ nr. 3065/C/2020. Regulamentul din 2012 poate să fi fost modificat între timp: confirmă detaliile practice la resurse umane.</p>
+ <h2 style="margin-top:24px">Exerciții de încălzire</h2>
+ <p class="muted">Exerciții scurte, cu timp, care seamănă ca format cu probele de aptitudini obișnuite: atenție, șiruri logice, calcul și rotirea figurilor. Itemii se generează la întâmplare la fiecare rundă. Folosește-le ca să te obișnuiești cu lucrul sub cronometru, nu ca să-ți „calculezi șansele”.</p>
+ <div id="psi"></div>
+</section>
+
+<section data-v="citeste">
+ <h1>Citește bibliografia</h1>
+ <p class="lede">Textele legale din bibliografia PCT (forma actualizată de pe legislatie.just.ro), pe articole. Sunt incluse doar articolele cerute în Anexa 2 la anunțul nr. 49190/2026. Bifează articolele citite; caută după cuvinte sau număr de articol.</p>
+ <div class="split">
+  <div class="side" id="docList"></div>
+  <div>
+   <div class="row" style="margin-bottom:10px"><input type="search" id="q" placeholder="Caută în document (ex.: radicalizarea, conflict de interese, art. 88)" aria-label="Caută în document"></div>
+   <div class="row" style="margin-bottom:10px;gap:14px"><label class="chk" style="margin:0"><input type="checkbox" id="qCom"><span>Doar materia comună cu celălalt post</span></label><label class="chk" style="margin:0"><input type="checkbox" id="qMarc"><span>Doar articolele marcate „cu ochii comisiei”</span></label><span class="muted" style="font-size:14px"><span class="tag t-bad">subiect</span> apare în Examen final · <span class="tag t-warn">enumerare</span> are o listă a), b), c)… de cel puțin 3 elemente, deci se pretează la „Enumerați…”</span></div>
+   <div id="docWarn"></div>
+   <div id="reader"></div>
+  </div>
+ </div>
+</section>
+
+<section data-v="carduri">
+ <h1>Flashcarduri</h1>
+ <p class="lede">Repetiție spațiată: cardurile pe care le știi revin rar, cele grele revin mâine. „Articole” îți cere să-ți amintești conținutul unui articol; „Completare” ascunde un termen sau un număr din text.</p>
+ <div class="row" style="margin-bottom:14px">
+  <label>Sursa <select id="fcSrc"></select></label>
+  <label>Tip <select id="fcTip"><option value="toate">Toate</option><option value="c">Completare (termene, cifre)</option><option value="a">Articole</option><option value="x">Greșeli din examenul final</option></select></label>
+  <span class="muted" id="fcStat"></span>
+ </div>
+ <div class="box card" id="fc"></div>
+</section>
+
+<section data-v="grile">
+ <h1>Grile</h1>
+ <p class="lede">Antrenament cu explicații imediate, simulare de examen cronometrată sau reluarea greșelilor.</p>
+ <div class="row" style="margin-bottom:14px">
+  <label>Sursa <select id="grSrc"></select></label>
+  <button id="grAnt">Antrenament</button>
+  <button id="grSim" class="ghost">Simulare: 30 de întrebări, 45 min</button>
+  <button id="grGres" class="ghost">Greșelile mele</button>
+ </div>
+ <div id="gr"></div>
+</section>
+
+<section data-v="spete">
+ <h1>Spețe</h1>
+ <p class="lede">Situații practice ca în baremele PCT: vizita intimă refuzată, agresiunea și examenul medico-legal, conflictul de interese, mita, telefonul introdus de un supraveghetor, documentul clasificat greșit, radicalizarea și sesizarea indiciilor de terorism. Citești cazul, răspunzi la fiecare cerință, apoi te corectezi după barem.</p>
+ <div id="sp"></div>
+</section>
+
+<section data-v="examen">
+ <h1>Examen final – proba scrisă</h1>
+ <p class="lede">Simulare după modelul probelor scrise date de ANP la concursurile PCT: subiecte cu răspuns redactat („Precizați 10 atribuții…”, „Enumerați…”, „Definiți…”) și o speță, corectate după un <b>barem pe elemente</b>, cu <b>1 punct din oficiu</b>. Scrii răspunsurile, predai lucrarea, apoi te corectezi după barem.</p>
+ <div id="ex"></div>
+</section>
+
+<section data-v="calculator">
+ <h1>Proba practică la calculator – nivel I</h1>
+ <p class="lede">Ca la celelalte concursuri ANP (operare calculator nivel I): 10 subiecte, câte 10 puncte; ești admis de la 70 de puncte. Un subiect are cel mult 5 elemente din tematică. Lucrezi efectiv pe calculator; rezultatul se verifică pe ecran, pe fișierele salvate sau pe foile tipărite. În fișierele Word, Excel și PowerPoint diacriticele sunt obligatorii.</p>
+ <h2>Test de probă</h2>
+ <p class="muted">10 subiecte alese la întâmplare, câte două din fiecare domeniu (Windows, internet și e-mail, Word, Excel, PowerPoint). Le rezolvi pe calculatorul tău, apoi bifezi pașii reușiți: fiecare pas valorează 2 puncte. Subiectele sunt scrise de mine după tematica oficială; comisia le face pe ale ei în ziua probei.</p>
+ <div id="calcTest" style="margin-bottom:26px"></div>
+ <h2>Tematica (nivelul 1)</h2>
+ <div id="calc"></div>
+</section>
+
+<section data-v="interviu">
+ <h1>Interviul</h1>
+ <p class="lede">Interviul urmărește dacă ai potențialul de a face față postului și mediului de lucru, după profilul psihoprofesional. Comisia pregătește un ghid de interviu (5 variante dacă interviul durează mai multe zile; fiecare candidat extrage una). Decizia ADMIS/RESPINS se ia în unanimitate.</p>
+ <div class="ruled" style="margin-bottom:18px"><b>Ce face un ofițer PCT, pe scurt:</b> identifică și previne criminalitatea, crima organizată, terorismul și corupția în penitenciar; urmărește comportamentul personalului și al deținuților; informează prompt conducerea și Direcția PCT; cooperează cu organele de urmărire penală și cu instituțiile de securitate națională; lucrează cu informații clasificate.</div>
+ <div id="intvGhid"></div>
+ <h2>Întrebări de exersat</h2>
+ <p class="muted">Întrebări probabile formulate pornind de la fișa postului, nu de la comisie. Scrie-ți răspunsul; notițele se salvează automat.</p>
+ <div id="intv"></div>
+</section>
+</main>
+
+<script src="date/pct/legi.js"></script>
+<script src="date/pct/grile.js"></script>
+<script src="date/pct/examen.js"></script>
+<script src="date/practic.js"></script>
+<script src="date/pct/spete.js"></script>
+<script>try{localStorage.setItem("anp-post","pct")}catch(e){}
+addEventListener("load",()=>{try{const c=document.querySelector(".posturi [aria-current]"),w=c&&c.parentElement;if(w)w.scrollLeft+=c.getBoundingClientRect().right-w.getBoundingClientRect().right+(c.nextElementSibling?40:0)}catch(e){}});
+document.addEventListener("click",e=>{const a=e.target.closest(".posturi a[data-post]");if(a)try{localStorage.setItem("anp-post",a.dataset.post)}catch(x){}});</script>
+<script src="date/comun.js"></script>
+<script src="date/pct/post.js"></script>
+<script src="app.js"></script>
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+</body>
+</html>

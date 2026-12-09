@@ -1,0 +1,625 @@
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LEGI=window.LEGI||{docs:[],cloze:[]}, GRILE=window.GRILE||[], REZ=window.REZUMATE||[];
+const POST=window.POST||{};
+const KEY=POST.key;
+let S={read:{},cards:{},q:{},dosar:{},calc:{},notes:{},ex:null,exIst:[],ped:{},plan:null,slabe:{},ct:null,ctIst:[],inote:{},psi:{},sp:{},spCur:null,spF:""};
+try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v)S=Object.assign(S,v)}catch(e){}
+/* id-uri stabile: progresul nu mai depinde de poziția întrebărilor în fișierele de date */
+const hsh=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)};
+const GID=(window.GRILE||[]).map(g=>"g"+hsh(g.s+"|"+g.q));
+const BID=((window.EXAMEN||{}).banca||[]).map(s=>"b"+hsh(s.src+"|"+s.q)), BIX=Object.fromEntries(BID.map((id,i)=>[id,i]));
+const CID=((window.LEGI||{}).cloze||[]).map(c=>"c:"+c.d+":"+c.n+":"+hsh(c.q));
+function migreaza(x){
+ if(!x||x.v>=2)return x;
+ const q={};for(const k in x.q||{})q[/^\d+$/.test(k)&&GID[k]?GID[k]:k]=x.q[k];x.q=q;
+ const sl={};for(const k in x.slabe||{})sl[/^\d+$/.test(k)&&BID[k]?BID[k]:k]=x.slabe[k];x.slabe=sl;
+ const cd={};for(const k in x.cards||{}){let m;if(m=k.match(/^c:.*:(\d+)$/))cd[CID[m[1]]||k]=x.cards[k];else if(m=k.match(/^x:(\d+)$/))cd["x:"+(BID[m[1]]||m[1])]=x.cards[k];else cd[k]=x.cards[k]}x.cards=cd;
+ x.v=2;return x;
+}
+migreaza(S);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+/* ---------- materia comună (aceleași articole în ambele bibliografii) ---------- */
+const CM=window.COMUN||{docs:{},chei:{}};
+const COM=new Set(Object.entries(CM.docs).flatMap(([d,a])=>a.map(n=>d+":"+n)));
+const CHEIE2=Object.values(CM.chei||{}).find(k=>k&&k!==KEY);
+const NUME2=POST.id==="pct"?"ofițer profesor":"ofițer PCT";
+function altRead(){try{return (JSON.parse(localStorage.getItem(CHEIE2)||"null")||{}).read||{}}catch(e){return {}}}
+function syncComun(id,v){if(!CHEIE2||!COM.has(id))return;try{const o=JSON.parse(localStorage.getItem(CHEIE2)||"null")||{};o.read=o.read||{};if(v)o.read[id]=true;else delete o.read[id];localStorage.setItem(CHEIE2,JSON.stringify(o))}catch(e){}}
+{const r=altRead();let n=0;for(const id of COM)if(r[id]&&!S.read[id]){S.read[id]=true;n++}if(n)save()}
+/* data primei probe: din anunț sau aleasă de tine (când nu există un concurs anunțat) */
+const tintaImplicita=()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+60);return d};
+let PRIMA_PROBA=POST.primaProba||(S.tinta?new Date(S.tinta):tintaImplicita());
+if(!POST.primaProba&&!S.tinta){S.tinta=PRIMA_PROBA.getTime();save()}
+let FINAL_CITIRE=new Date(PRIMA_PROBA.getTime()-10*864e5);
+function setTinta(v){const d=new Date(v+"T00:00:00");if(isNaN(d))return;S.tinta=d.getTime();S.plan=null;PRIMA_PROBA=d;FINAL_CITIRE=new Date(d.getTime()-10*864e5);save()}
+const valTinta=()=>{const d=PRIMA_PROBA;return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const zi=()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()};
+const ZI=864e5;
+
+/* ---------- surse ---------- */
+const SURSE=POST.surse||[];
+const STARE={ok:'<span class="tag t-ok">Da</span>',warn:'<span class="tag t-warn">Parțial</span>',bad:'<span class="tag t-bad">Lipsește</span>'};
+const docById=id=>LEGI.docs.find(d=>d.id===id);
+const arts=d=>d?d.b.filter(b=>b.t==="a"):[];
+const artId=(d,n)=>d+":"+n;
+const supN=n=>esc(n).replace(/\^(\d+)/,"<sup>$1</sup>");
+
+/* ---------- carduri ---------- */
+const CARDS=[];
+for(const d of LEGI.docs)for(const a of arts(d)){const txt=a.p.filter(p=>!p.startsWith("§"));if(!txt.length||/^Abrogat/.test(txt[0]))continue;CARDS.push({id:"a:"+artId(d.id,a.n),s:d.id,t:"a",q:`${d.scurt} – art. ${a.n.replace("^","^")}${a.ti?" ("+a.ti+")":""}`,r:txt.join("\n")})}
+LEGI.cloze.forEach((c,i)=>CARDS.push({id:CID[i],s:c.d,t:"c",q:c.q,r:c.r,ref:`${(docById(c.d)||{}).scurt||c.d}, art. ${c.n}`}));
+const INTERV=[0,1,3,7,14,30];
+const cardSt=id=>S.cards[id]||{b:0,due:0};
+const known=id=>(S.cards[id]||{b:0}).b>=3;
+
+/* ---------- acasă ---------- */
+function zileP(t){const d=Math.ceil((t-Date.now())/ZI);return d}
+function renderAcasa(){
+ const a=POST.termen?zileP(POST.termen.getTime()):0, b=zileP(PRIMA_PROBA.getTime());
+ if($("#cd1"))$("#cd1").innerHTML=a>0?`${a}<small>zile rămase</small>`:'<span class="red" style="font-size:28px">termen expirat</span>';
+ $("#cd2").innerHTML=b>0?`${b}<small>zile de studiu</small>`:'<span style="font-size:28px">a început</span>';
+ const qs=Object.values(S.q);const ok=qs.filter(x=>x.ok).length;
+ $("#cd3").innerHTML=qs.length?`${Math.round(ok*100/qs.length)}%<small>din ${qs.length}</small>`:'0<small>încă nicio grilă</small>';
+ $("#catalog tbody").innerHTML=SURSE.map(s=>{
+  const d=docById(s.id), A=arts(d), r=A.filter(a=>S.read[artId(s.id,a.n)]).length;
+  const cs=CARDS.filter(c=>c.s===s.id), ck=cs.filter(c=>known(c.id)).length;
+  const gq=GRILE.map((g,i)=>[g,i]).filter(([g])=>g.s===s.id), gt=gq.filter(([,i])=>S.q[GID[i]]), go=gt.filter(([,i])=>S.q[GID[i]].ok).length;
+  const pct=(x,y)=>y?Math.round(x*100/y):0;
+  const cell=(x,y,lab)=>y?`${x}/${y} ${lab}<div class="bar"><i style="width:${pct(x,y)}%"></i></div>`:'<span class="muted">—</span>';
+  return `<tr><td><b>${esc(s.nume)}</b><div class="muted" style="font-size:14px">${esc(s.cer)}</div></td><td>${d?cell(r,A.length,"art."):REZ.find(x=>x.id===s.id)?(()=>{const R=REZ.find(x=>x.id===s.id);const n=R?R.sectiuni.length:0,dn=R?R.sectiuni.filter((_,i)=>S.ped[s.id+":"+i]).length:0;return cell(dn,n,"cap.")+' <a href="#citeste" data-open="'+s.id+'">rezumat</a>'})():'<span class="muted">—</span>'}</td><td>${cell(ck,cs.length,"")}</td><td>${gq.length?cell(go,gq.length,""):'<span class="muted">—</span>'}</td><td>${STARE[s.st]}</td></tr>`}).join("");
+ const due=CARDS.filter(c=>cardSt(c.id).due<=zi()&&S.cards[c.id]).length;
+ if($("#comunBox")){const tot=COM.size, r=[...COM].filter(id=>S.read[id]).length;
+  $("#comunBox").innerHTML=`<h3 style="margin-top:0">Materia comună cu postul de ${NUME2}</h3><p style="margin:6px 0">${tot} articole cerute în ambele bibliografii: Legea 254/2013 (art. 30–42, 56–82, 98–104, 170–174), Legea 145/2019 (art. 104–105, 119–121, 133, 140–141) și Codul deontologic (art. 2, 6, 11). Ce bifezi aici ca citit apare citit și în meniul celuilalt post.</p><p style="margin:6px 0"><b>${r}/${tot}</b> citite<span class="bar" style="display:block;max-width:320px"><i style="width:${tot?Math.round(r*100/tot):0}%"></i></span></p><a href="#citeste" data-open="L254" data-comun="1">Citește materia comună</a> · <a href="#grile" data-grcomun="1">Grile din materia comună</a> · <a href="#carduri" data-fccomun="1">Flashcarduri</a>`}
+ $("#sesInfo").textContent=`10 grile noi sau greșite + flashcarduri de repetat (${due} scadente azi)`;
+}
+$("#sesiune").onclick=()=>{location.hash="grile";startQuiz(pickSession(),"sesiune")};
+function pickSession(){
+ const idx=GRILE.map((g,i)=>i);
+ const wrong=idx.filter(i=>S.q[GID[i]]&&!S.q[GID[i]].ok), fresh=idx.filter(i=>!S.q[GID[i]]);
+ return shuffle(wrong).slice(0,5).concat(shuffle(fresh)).slice(0,10).concat(shuffle(idx)).filter((v,i,a)=>a.indexOf(v)===i).slice(0,10);
+}
+document.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){cur=o.dataset.open;if($("#qCom"))$("#qCom").checked=!!o.dataset.comun;setTimeout(renderCiteste,0)}
+ const g=e.target.closest("[data-grcomun]");if(g&&$("#grSrc")){$("#grSrc").value="COMUN"}
+ const f=e.target.closest("[data-fccomun]");if(f&&$("#fcSrc")){$("#fcSrc").value="COMUN";setTimeout(fcNext,0)}});
+
+/* ---------- concurs ---------- */
+const DOSAR=POST.dosar||[];
+function renderConcurs(){
+ $("#dosar").innerHTML=DOSAR.map((t,i)=>`<label class="chk"><input type="checkbox" data-dos="${i}" ${S.dosar[i]?"checked":""}><span>${esc(t)}</span></label>`).join("");
+ $("#biblio tbody").innerHTML=SURSE.map((s,i)=>`<tr><td class="n">${i+1}</td><td><b>${esc(s.nume)}</b><div class="muted" style="font-size:14px">${esc(s.cer)}</div></td><td>${STARE[s.st]}</td><td>${esc(s.obs)}</td></tr>`).join("");
+}
+document.addEventListener("change",e=>{
+ const t=e.target;
+ if(t.dataset.dos!==undefined){S.dosar[t.dataset.dos]=t.checked;save()}
+ if(t.dataset.calc!==undefined){S.calc[t.dataset.calc]=t.checked;save();calcScore()}
+});
+
+/* ---------- citește ---------- */
+let cur="L254";
+function renderDocList(){
+ const items=LEGI.docs.map(d=>[d.id,d.scurt]).concat(REZ.map(r=>[r.id,(POST.rezNume||{})[r.id]||r.titlu]));
+ const nc=id=>[...COM].filter(x=>x.startsWith(id+":")).length;
+ $("#docList").innerHTML=items.map(([id,n])=>`<button data-doc="${id}" class="${id===cur?"on":""}">${esc(n)}${$("#qCom")&&$("#qCom").checked&&nc(id)?` <span class="tag t-ok">${nc(id)} comune</span>`:""}</button>`).join("");
+}
+$("#docList").addEventListener("click",e=>{const b=e.target.closest("[data-doc]");if(!b)return;cur=b.dataset.doc;$("#q").value="";renderCiteste()});
+$("#q").addEventListener("input",()=>renderReader());$("#qMarc").addEventListener("change",()=>renderReader());if($("#qCom"))$("#qCom").addEventListener("change",()=>{renderDocList();renderReader()});
+function renderCiteste(){renderDocList();renderReader()}
+function hl(text,q){const t=esc(text);if(!q)return t;const re=new RegExp("("+q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","gi");return t.replace(re,'<mark class="mark">$1</mark>')}
+function renderReader(){
+ const s=SURSE.find(x=>x.id===cur), q=$("#q").value.trim();
+ $("#docWarn").innerHTML=s&&s.st!=="ok"?`<div class="warnbox"><b>${(POST.eticheteStare||{bad:"Lipsește din dosar",warn:"Incomplet în dosar"})[s.st]}:</b> ${esc(s.obs)} Text oficial: <a href="https://legislatie.just.ro/">legislatie.just.ro</a>.</div>`:"";
+ const R=REZ.find(r=>r.id===cur);
+ if(R){$("#q").disabled=true;$("#reader").innerHTML=`<h2>${esc(R.titlu)}</h2><p class="muted">${esc(R.nota)}</p>`+R.sectiuni.map((x,i)=>`<div class="hd">${esc(x.h)}</div><ul>${x.p.map(p=>`<li>${esc(p)}</li>`).join("")}</ul><label class="chk" id="a-${R.id}-${i}"><input type="checkbox" data-ped="${R.id}:${i}" ${S.ped[R.id+":"+i]?"checked":""}><span>Am citit capitolul în carte</span></label>`).join("");return}
+ $("#q").disabled=false;
+ const d=docById(cur);if(!d){$("#reader").innerHTML="";return}
+ const m=q.match(/^art\.?\s*(\d+)/i);
+ let out=`<h2>${esc(d.titlu)}</h2>`, n=0, total=arts(d).length, citite=arts(d).filter(a=>S.read[artId(d.id,a.n)]).length;
+ out+=`<p class="muted">${citite} din ${total} articole bifate ca citite. <span class="muted">Fișier: ${esc(d.fisier)}</span></p>`;
+ for(const b of d.b){
+  const fm=$("#qMarc").checked||($("#qCom")&&$("#qCom").checked);
+  if(b.t==="h"){if(!q&&!fm)out+=`<div class="hd">${esc(b.k)} ${esc(b.n)} – ${esc(b.x)}</div>`;continue}
+  if(b.t==="x"){if(!q&&!fm)out+=`<p class="muted">${esc(b.x)}</p>`;continue}
+  const full=(b.ti+" "+b.p.join(" ")).toLowerCase();
+  if(m){if(b.n.split("^")[0]!==m[1])continue}else if(q&&!full.includes(q.toLowerCase()))continue;
+  const sub=EXART.has(d.id+":"+b.n), en=b.p.filter(p=>LIT.test(p)).length>=3;
+  if($("#qMarc").checked&&!sub&&!en)continue;
+  const com=COM.has(d.id+":"+b.n);if($("#qCom")&&$("#qCom").checked&&!com)continue;
+  n++;const id=artId(d.id,b.n), rd=!!S.read[id];
+  out+=`<div class="art ${rd?"read":""}" id="a-${d.id}-${b.n.replace("^","_")}"><h4><span>Art. ${supN(b.n)}${b.ti?" – "+hl(b.ti,m?"":q):""}${sub?' <span class="tag t-bad">subiect</span>':""}${en?' <span class="tag t-warn">enumerare</span>':""}${com?` <span class="tag t-ok" title="Cerut și în bibliografia pentru postul de ${NUME2}">comun</span>`:""}${b.y?` <span class="tag" style="background:var(--blue2);color:var(--blue)" title="Cerut doar în bibliografia din ${b.y}">${b.y}</span>`:""}</span><button class="ghost" data-read="${esc(id)}" style="min-height:36px;padding:4px 10px;font-size:14px">${rd?"Citit":"Marchează citit"}</button></h4>${b.p.map(p=>p.startsWith("§")?`<p class="nota">${esc(p.slice(1))}</p>`:`<p>${hl(p,m?"":q)}</p>`).join("")}</div>`;
+ }
+ if(q&&!n)out+=`<p>Niciun articol nu conține „${esc(q)}”.</p>`;
+ else if(!n&&$("#qCom")&&$("#qCom").checked)out+=`<p>Documentul acesta nu are articole comune cu bibliografia pentru ${NUME2}. Materia comună e în: ${Object.keys(CM.docs).map(id=>(docById(id)||{}).scurt||id).join(", ")}.</p>`;
+ $("#reader").innerHTML=out;
+}
+$("#reader").addEventListener("click",e=>{const b=e.target.closest("[data-read]");if(!b)return;const id=b.dataset.read;S.read[id]=!S.read[id];if(!S.read[id])delete S.read[id];save();syncComun(id,!!S.read[id]);const art=b.closest(".art");art.classList.toggle("read",!!S.read[id]);b.textContent=S.read[id]?"Citit":"Marchează citit"});
+
+/* ---------- flashcarduri ---------- */
+let fcCur=null, fcShow=false;
+const cardComun=c=>c.t==="a"?COM.has(c.id.slice(2)):c.t==="c"?COM.has(c.ref&&c.s+":"+(c.ref.match(/art\. ([\d^]+)/)||[])[1]):false;
+function fcPool(){const s=$("#fcSrc").value,t=$("#fcTip").value;return CARDS.filter(c=>(s==="toate"||(s==="COMUN"?cardComun(c):c.s===s))&&(t==="toate"||c.t===t))}
+function fcNext(){
+ const pool=fcPool(), now=zi();
+ const due=pool.filter(c=>S.cards[c.id]&&cardSt(c.id).due<=now), fresh=pool.filter(c=>!S.cards[c.id]);
+ fcCur=(shuffle(due)[0])||(shuffle(fresh)[0])||null;fcShow=false;renderFc();
+}
+function renderFc(){
+ const pool=fcPool(), now=zi();
+ const nDue=pool.filter(c=>S.cards[c.id]&&cardSt(c.id).due<=now).length, nNew=pool.filter(c=>!S.cards[c.id]).length, nK=pool.filter(c=>known(c.id)).length;
+ $("#fcStat").textContent=`${nDue} de repetat · ${nNew} noi · ${nK} știute din ${pool.length}`;
+ if(!fcCur){$("#fc").innerHTML=`<div><h3>Gata pentru azi la această selecție.</h3><p class="muted">Revino mâine sau alege altă sursă.</p></div>`;return}
+ const c=fcCur;
+ const front=c.t==="x"?`<div class="lbl">Din examenul final · ${esc(c.ref)}</div><div class="q"><b>${esc(c.q)}</b></div><p class="muted" style="font-size:14px">Încearcă să enumeri toate elementele baremului, apoi verifică.</p>`:c.t==="c"?`<div class="lbl">Completează · ${esc(c.ref)}</div><div class="q">${esc(c.q).replace("____",'<b class="red">_____</b>')}</div>`:`<div class="lbl">Ce prevede?</div><div class="q"><b>${esc(c.q)}</b></div>`;
+ const back=fcShow?`<div class="ans">${c.t==="c"?`<div class="big" style="font-size:30px">${esc(c.r)}</div>`:esc(c.r).split("\n").map(p=>`<p style="margin:4px 0">${p}</p>`).join("")}${c.go?`<p style="margin:10px 0 0"><a href="#citeste" data-goto="${c.go}">Deschide articolul în lege</a></p>`:""}</div>`:"";
+ const btns=fcShow?`<div class="row"><button data-fc="0" class="ghost">Nu știam</button><button data-fc="1" class="ghost">Greu</button><button data-fc="2">Știam</button></div>`:`<div class="row"><button data-fc="show">Arată răspunsul</button></div>`;
+ $("#fc").innerHTML=`<div>${front}</div>${back}${btns}`;
+}
+$("#fc").addEventListener("click",e=>{const b=e.target.closest("[data-fc]");if(!b)return;const v=b.dataset.fc;
+ if(v==="show"){fcShow=true;renderFc();return}
+ const st=cardSt(fcCur.id);let box=v==="0"?1:v==="1"?Math.max(1,st.b):Math.min(5,st.b+1);
+ S.cards[fcCur.id]={b:box,due:v==="0"?zi():zi()+INTERV[box]*ZI};save();fcNext()});
+document.addEventListener("keydown",e=>{if(location.hash!=="#carduri"||!fcCur||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
+ if(e.key===" "&&!fcShow){e.preventDefault();fcShow=true;renderFc()}else if(fcShow&&["1","2","3"].includes(e.key)){$(`[data-fc="${+e.key-1}"]`).click()}});
+
+/* ---------- grile ---------- */
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+let Q=null, timer=null;
+const srcName=id=>(SURSE.find(s=>s.id===id)||{nume:id==="CONC"?"Despre concurs":id}).nume;
+const grilaComuna=g=>{const m=(g.r||"").match(/art\.\s*(\d+(?:\^\d+)?)/);return !!m&&COM.has(g.s+":"+m[1])};
+function grPool(){const s=$("#grSrc").value;return GRILE.map((g,i)=>i).filter(i=>s==="toate"||(s==="COMUN"?grilaComuna(GRILE[i]):GRILE[i].s===s))}
+$("#grAnt").onclick=()=>startQuiz(shuffle(grPool()),"ant");
+$("#grSim").onclick=()=>startQuiz(shuffle(GRILE.map((g,i)=>i)).slice(0,30),"sim");
+$("#grGres").onclick=()=>{const w=grPool().filter(i=>S.q[GID[i]]&&!S.q[GID[i]].ok);if(!w.length){$("#gr").innerHTML='<div class="box">Nu ai greșeli înregistrate la această selecție.</div>';return}startQuiz(shuffle(w),"ant")};
+function startQuiz(list,mode){
+ clearInterval(timer);
+ Q={list,mode,i:0,ans:{},end:mode==="sim"?Date.now()+45*60e3:0, order:{}};
+ list.forEach(i=>Q.order[i]=shuffle([0,1,2,3]));
+ if(mode==="sim")timer=setInterval(()=>{const r=Q.end-Date.now();const el=$("#tm");if(el)el.textContent=fmt(r);if(r<=0){clearInterval(timer);finishSim()}},1000);
+ renderQ();
+}
+const fmt=ms=>{ms=Math.max(0,ms);const m=Math.floor(ms/6e4),s=Math.floor(ms%6e4/1e3);return m+":"+String(s).padStart(2,"0")};
+function renderQ(){
+ if(!Q){$("#gr").innerHTML=`<div class="box"><h3>Alege un mod de lucru</h3><p class="muted">${GRILE.length} de întrebări, din ${new Set(GRILE.map(g=>g.s)).size} surse. ${POST.grileNota||""}</p></div>`;return}
+ if(Q.i>=Q.list.length){Q.mode==="sim"?finishSim():finishAnt();return}
+ const gi=Q.list[Q.i], g=GRILE[gi], ord=Q.order[gi], a=Q.ans[gi], showFb=Q.mode!=="sim"&&a!==undefined;
+ const head=`<div class="row" style="justify-content:space-between"><span class="lbl">Întrebarea ${Q.i+1} din ${Q.list.length} · ${esc(srcName(g.s))} · ${esc(g.r)}</span>${Q.mode==="sim"?`<span class="lbl">Timp: <b id="tm">${fmt(Q.end-Date.now())}</b></span>`:""}</div>`;
+ const opts=ord.map(k=>{let cl="opt";if(showFb){if(k===g.a)cl+=" ok";else if(k===a)cl+=" bad"}else if(Q.mode==="sim"&&a===k)cl+=" ok";return `<button class="${cl}" data-opt="${k}" ${showFb?"disabled":""}>${esc(g.o[k])}</button>`}).join("");
+ const fb=showFb?`<div class="exp"><b class="${a===g.a?"":"red"}">${a===g.a?"Corect.":"Greșit."}</b> ${esc(g.e)}</div>`:"";
+ const nav=`<div class="row" style="margin-top:12px">${Q.i>0&&Q.mode==="sim"?'<button class="ghost" data-nav="-1">Înapoi</button>':""}<button data-nav="1" ${Q.mode!=="sim"&&a===undefined?"disabled":""}>${Q.i===Q.list.length-1?"Termină":"Următoarea"}</button>${Q.mode==="sim"?'<button class="ghost" data-nav="fin">Predă lucrarea</button>':""}</div>`;
+ $("#gr").innerHTML=`<div class="box">${head}<h3 style="margin-top:10px;font-size:19px">${esc(g.q)}</h3><div class="opts">${opts}</div>${fb}${nav}</div>`;
+}
+$("#gr").addEventListener("click",e=>{
+ const o=e.target.closest("[data-opt]"), n=e.target.closest("[data-nav]");
+ if(o&&Q){const gi=Q.list[Q.i];if(Q.mode!=="sim"&&Q.ans[gi]!==undefined)return;Q.ans[gi]=+o.dataset.opt;
+  if(Q.mode!=="sim"){S.q[GID[gi]]={ok:Q.ans[gi]===GRILE[gi].a,t:Date.now()};save()}renderQ()}
+ if(n&&Q){const v=n.dataset.nav;if(v==="fin"){finishSim();return}Q.i+=+v;renderQ()}
+ const r=e.target.closest("[data-restart]");if(r)renderQ();
+});
+function finishAnt(){
+ const ok=Q.list.filter(i=>Q.ans[i]===GRILE[i].a).length;
+ $("#gr").innerHTML=`<div class="box"><h2>${ok} din ${Q.list.length} corecte</h2><p class="muted">Greșelile intră automat în „Greșelile mele”.</p></div>`;Q=null;renderAcasa();
+}
+function finishSim(){
+ clearInterval(timer);if(!Q)return;
+ const L=Q.list, ok=L.filter(i=>Q.ans[i]===GRILE[i].a).length;
+ L.forEach(i=>{if(Q.ans[i]!==undefined)S.q[GID[i]]={ok:Q.ans[i]===GRILE[i].a,t:Date.now()}});save();
+ const nota=(1+ok*9/L.length).toFixed(2);
+ $("#gr").innerHTML=`<div class="box"><h2>Rezultat simulare: ${ok}/${L.length} · nota orientativă ${nota}</h2><p class="muted">Nota e calculată de aplicație (1 + 9 × proporția corectă), nu după baremul comisiei.</p>`+
+  L.map((i,k)=>{const g=GRILE[i],a=Q.ans[i];return `<div class="art"><b>${k+1}. ${esc(g.q)}</b><p class="${a===g.a?"":"red"}">Răspunsul tău: ${a===undefined?"—":esc(g.o[a])}</p>${a===g.a?"":`<p>Corect: <b>${esc(g.o[g.a])}</b></p>`}<p class="nota muted">${esc(g.e)}</p></div>`}).join("")+`</div>`;
+ Q=null;renderAcasa();
+}
+
+/* ---------- calculator ---------- */
+const CALC=[["a. Computerul și fișierele",["Pornire/oprire/repornire corectă; autentificare cu utilizator și parolă","Desktop: dată și oră, volum, fundal, screen saver; Print Screen","Pictograme, ferestre, butonul Start, meniul System","Schimbarea limbii tastaturii","Medii de stocare, directoare, fișiere: proprietăți, unități de măsură","Creare, copiere, mutare, ștergere, Recycle Bin, căutare, redenumire, sortare","Scurtături (shortcut), tipuri de fișiere, arhivare/dezarhivare","Copie de siguranță pe suport extern; schimbarea discului/directorului curent; tipărire"]],
+["b. Informație și comunicare",["Internet vs. WWW; URL, hyperlink, ISP","Browser: interfață, adresare pagini; motoare de căutare","Descărcarea informațiilor","E-mail: structura adresei, etichetă; Outlook: citire, scriere, răspuns, redirecționare","Atașarea fișierelor la mesaje"]],
+["c. Editor de texte (Word)",["Deschidere/închidere aplicație și document; document nou; salvare","Inițializarea paginii; text, Anulare; simboluri și caractere speciale","Selectare; căutare și înlocuire; copiere, lipire, decupare","Font, dimensiune, bold, italic, subliniere; aliniere; culori text și fundal","Liste numerotate și cu marcatori","Tabele: inserare și formatare","Imagini: inserare, aliniere, dimensionare, încadrare în text","Antet și subsol, numerotarea paginilor","Examinare înaintea imprimării; fereastra Imprimare"]],
+["d. Calcul tabelar (Excel)",["Deschidere/închidere; registru nou și salvare; inițializarea paginii","Introducere numere, text, simboluri; formatare text","Selectare celule adiacente/neadiacente, rânduri, coloane","Copiere/mutare între foi; copiere din Word","Ștergere și inserare rânduri/coloane; dimensiuni rânduri/coloane","Borduri (margini) pentru celule","Formule: adunare, scădere, înmulțire, împărțire, formule logice","Tipărirea unei zone, a foii active sau a registrului"]],
+["e. Prezentări (PowerPoint)",["Pornire/închidere; creare, deschidere, salvare prezentare","Creare/ștergere diapozitive; aspect diapozitiv","Inserare text și imagini; copiere, decupare, lipire între prezentări","Reordonare diapozitive; formatare text; redimensionare casete","Proprietăți imagine, contur; efecte de tranziție","Prezentare pe ecran; tipărirea diapozitivelor în diferite formate"]]];
+function renderCalc(){
+ let k=0;$("#calc").innerHTML=`<div class="box" style="margin-bottom:16px"><div class="lbl">Elemente exersate</div><div class="big" id="calcSc">0</div><div class="bar"><i id="calcBar" style="width:0"></i></div></div>`+CALC.map(([h,items])=>`<h3 style="margin-top:20px">${esc(h)}</h3>`+items.map(t=>{const id=k++;return `<label class="chk"><input type="checkbox" data-calc="${id}" ${S.calc[id]?"checked":""}><span>${esc(t)}</span></label>`}).join("")).join("");
+ calcScore();
+}
+function calcScore(){const tot=CALC.reduce((s,[,i])=>s+i.length,0), n=Object.values(S.calc).filter(Boolean).length;const el=$("#calcSc");if(!el)return;el.innerHTML=`${n}<small>din ${tot}</small>`;$("#calcBar").style.width=Math.round(n*100/tot)+"%"}
+
+/* ---------- salvarea progresului în fișier ---------- */
+const PROG_TIP=POST.progTip;
+function progText(){S.ultimExport=Date.now();save();return JSON.stringify({tip:PROG_TIP,versiune:2,salvat:new Date().toISOString(),date:S})}
+function progRezumat(x){return `${Object.keys(x.read||{}).length} articole citite, ${Object.keys(x.cards||{}).length} flashcarduri lucrate, ${Object.keys(x.q||{}).length} grile, ${(x.exIst||[]).length} examene finale`}
+function progInfo(m){const el=$("#progInfo");if(el)el.textContent=m||(S.ultimExport?`Ultima salvare în fișier: ${new Date(S.ultimExport).toLocaleString("ro-RO",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}. Acum ai: ${progRezumat(S)}.`:`Nu ai salvat încă progresul în fișier. Acum ai: ${progRezumat(S)}.`)}
+function progIncarca(txt){
+ let o;try{o=JSON.parse(txt.trim())}catch(e){progInfo("Textul sau fișierul nu este un progres valid (nu se poate citi).");return}
+ if(!o||o.tip!==PROG_TIP||typeof o.date!=="object"){progInfo("Fișierul nu este un progres salvat din această aplicație.");return}
+ const cand=o.salvat?new Date(o.salvat).toLocaleString("ro-RO",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"?";
+ if(!confirm(`Încarci progresul salvat pe ${cand} (${progRezumat(o.date)}).\n\nProgresul de pe acest dispozitiv (${progRezumat(S)}) va fi înlocuit. Continui?`))return;
+ migreaza(o.date);const nou=Object.assign({read:{},cards:{},q:{},dosar:{},calc:{},notes:{},ex:null,exIst:[],ped:{},plan:null,slabe:{},ct:null,ctIst:[],inote:{}},o.date);
+ for(const k of Object.keys(S))delete S[k];Object.assign(S,nou);S.plan=null;save();syncExCards();fcCur=null;route();progInfo("Progres încărcat. "+progRezumat(S)+".");
+}
+/* în pagina publicată pe claude.ai salvarea trece prin vizualizator (capabilitatea downloads); local, printr-un link obișnuit */
+let DL=null;
+if(window.claude&&typeof window.claude.use==="function")window.claude.use("downloads").then(d=>{DL=d}).catch(()=>{});
+$("#progExp").onclick=async()=>{
+ const t=progText(), nume=`${POST.exportNume||"progres"}-${new Date().toISOString().slice(0,10)}.json`;
+ if(DL){try{await DL.save({filename:nume,data:t});progInfo()}catch(e){const c=e&&e.code;
+  progInfo(c==="declined"?"Ai renunțat la salvare.":c==="rate_limited"?"Așteaptă câteva secunde și încearcă din nou.":c==="host_unavailable"?"Aplicația aceasta nu poate salva fișiere. Deschide pagina în browser sau folosește „Copiază progresul” de mai jos.":"Salvarea în fișier nu merge aici. Folosește „Copiază progresul” de mai jos.")}return}
+ if(window.claude){progInfo("Salvarea în fișier nu este disponibilă aici. Folosește „Copiază progresul” de mai jos.");return}
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"application/json"}));a.download=nume;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);progInfo()};
+$("#progImpB").onclick=()=>$("#progImp").click();
+$("#progImp").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(progIncarca);e.target.value=""};
+$("#progCopy").onclick=async()=>{const t=progText();$("#progTxt").value=t;try{await navigator.clipboard.writeText(t);progInfo("Progresul a fost copiat. Lipește-l pe celălalt dispozitiv.")}catch(e){$("#progTxt").select();progInfo("Textul e în casetă: selectează-l și copiază-l manual (Ctrl+C).")}};
+$("#progLoad").onclick=()=>progIncarca($("#progTxt").value);
+
+/* ---------- test practic la calculator ---------- */
+const PR=window.PRACTIC||{calc:[],interviu:null};
+const DOM={a:"Windows și fișiere",b:"Internet și e-mail",c:"Word",d:"Excel",e:"PowerPoint"};
+let ctTimer=null;
+function ctNou(){const s=[];for(const d of "abcde"){s.push(...shuffle(PR.calc.map((x,i)=>x.d===d?i:-1).filter(i=>i>=0)).slice(0,2))}const m=+$("#ctTimp").value;S.ct={s,bif:{},start:Date.now(),end:m?Date.now()+m*6e4:0};save();renderCalcTest()}
+function ctScor(){const st=S.ct;return st.s.reduce((t,i,k)=>t+PR.calc[i].p.filter((_,j)=>st.bif[k+"_"+j]).length*2,0)}
+function renderCalcTest(){
+ clearInterval(ctTimer);const el=$("#calcTest"),st=S.ct;
+ const ist=S.ctIst.length?`<p class="muted" style="margin-top:10px">Testele tale: ${S.ctIst.slice(-8).map(x=>`${new Date(x.t).toLocaleDateString("ro-RO",{day:"2-digit",month:"2-digit"})}: <b>${x.p}</b>${x.p>=70?" ✓":""}`).join(" · ")}</p>`:"";
+ if(!st){el.innerHTML=`<div class="row"><label for="ctTimp">Timp</label><select id="ctTimp" style="width:auto"><option value="60">60 de minute</option><option value="90">90 de minute</option><option value="0">fără limită</option></select><button id="ctStart">Începe un test</button></div>${ist}`;$("#ctStart").onclick=ctNou;return}
+ el.innerHTML=`<div class="box" style="position:sticky;top:var(--hh,64px);z-index:3;margin-bottom:14px"><div class="row" style="justify-content:space-between"><div><span class="lbl">Punctaj</span> <b id="ctP" style="font-size:24px">${ctScor()}</b> / 100 <span id="ctV"></span></div><span id="ctTm" class="muted"></span></div></div>`+
+ st.s.map((i,k)=>{const x=PR.calc[i];return `<div class="box" style="margin-bottom:12px"><div class="lbl">Subiectul ${k+1} · ${DOM[x.d]} · 10 puncte</div><h3 style="margin:4px 0 8px">${esc(x.t)}</h3>${x.p.map((p,j)=>`<label class="chk"><input type="checkbox" data-ct="${k}_${j}" ${st.bif[k+"_"+j]?"checked":""}><span>${esc(p)} <span class="muted">(2 p)</span></span></label>`).join("")}<details style="margin-top:6px"><summary class="muted">Cum se face</summary><p style="margin:6px 0 0">${esc(x.cum)}</p></details></div>`}).join("")+
+ `<div class="row"><button id="ctSalv">Salvează rezultatul</button><button class="ghost" id="ctRen">Renunță</button></div>${ist}`;
+ const v=()=>{const p=ctScor();$("#ctP").textContent=p;$("#ctV").innerHTML=p>=70?'<span class="tag t-ok">ADMIS</span>':'<span class="tag t-bad">sub 70</span>'};v();
+ $("#ctSalv").onclick=()=>{S.ctIst.push({t:Date.now(),p:ctScor()});S.ct=null;save();renderCalcTest()};
+ $("#ctRen").onclick=()=>{S.ct=null;save();renderCalcTest()};
+ const tick=()=>{const tm=$("#ctTm");if(!tm||!st.end){clearInterval(ctTimer);return}const r=Math.max(0,st.end-Date.now());tm.textContent=r?`Timp rămas: ${Math.floor(r/6e4)} min ${String(Math.floor(r%6e4/1e3)).padStart(2,"0")} s`:"Timpul a expirat";if(!r)clearInterval(ctTimer)};
+ tick();if(st.end)ctTimer=setInterval(tick,1000);
+}
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset.ct!==undefined&&S.ct){S.ct.bif[t.dataset.ct]=t.checked;if(!t.checked)delete S.ct.bif[t.dataset.ct];save();const p=ctScor();$("#ctP").textContent=p;$("#ctV").innerHTML=p>=70?'<span class="tag t-ok">ADMIS</span>':'<span class="tag t-bad">sub 70</span>'}});
+
+/* ---------- interviu: ghid după profilul psihoprofesional ---------- */
+function renderGhid(){
+ const I=POST.interviu||PR.interviu;if(!I){$("#intvGhid").innerHTML="";return}
+ $("#intvGhid").innerHTML=`<h2>Cum se desfășoară (${POST.interviuAnexa||"Anexa 4"})</h2><ol style="padding-left:20px;display:grid;gap:4px">${I.etape.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>
+ <h2>Sfaturi</h2><ul style="padding-left:20px;display:grid;gap:4px">${I.sfaturi.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
+ <h2>Autoprezentarea</h2><div class="box" style="margin-bottom:12px"><ol style="padding-left:20px;margin:0 0 10px">${I.autoprezentare.map(x=>`<li>${esc(x)}</li>`).join("")}</ol><textarea data-inote="auto" placeholder="Scrie-ți autoprezentarea și cronometrează-te când o spui cu voce tare">${esc(S.inote.auto||"")}</textarea></div>
+ <h2>Cerințe psihoprofesionale probabile</h2><div class="warnbox" style="margin-bottom:12px">${esc(I.nota)}</div>
+ <div class="row" style="margin-bottom:14px"><button id="ghidSim">Simulează un ghid de interviu</button><span class="muted">câte o întrebare din fiecare cerință, în ordinea în care o pune comisia</span></div><div id="ghidOut"></div>
+ ${I.cerinte.map((c,ci)=>`<details class="box" style="margin-bottom:10px"><summary><b>${ci+1}. ${esc(c.n)}</b></summary><p class="muted" style="margin:8px 0">${esc(c.def)}</p>${c.q.map((q,qi)=>`<div style="margin:10px 0"><label for="iq${ci}_${qi}"><b>${esc(q)}</b></label><textarea id="iq${ci}_${qi}" data-inote="${ci}_${qi}" placeholder="Răspunsul tău: situația, ce ai făcut, rezultatul">${esc(S.inote[ci+"_"+qi]||"")}</textarea></div>`).join("")}<div class="ruled"><b>Idei de răspuns:</b><ul style="padding-left:20px;margin:6px 0 0">${c.idei.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div></details>`).join("")}`;
+ $("#ghidSim").onclick=()=>{$("#ghidOut").innerHTML=`<div class="box" style="margin-bottom:16px"><div class="lbl">Ghid de interviu simulat</div><p>Începe cu autoprezentarea (1–2 minute), apoi răspunde cu voce tare, câte 2–3 minute pe întrebare.</p><ol style="padding-left:20px;display:grid;gap:8px">${I.cerinte.map(c=>`<li><span class="muted">${esc(c.n)}:</span> ${esc(shuffle(c.q)[0])}</li>`).join("")}</ol><p class="muted" style="margin-bottom:0">La final: „Aveți întrebări pentru comisie?”. Pregătește una despre post (de exemplu, ce module vei preda).</p></div>`};
+}
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset.inote!==undefined){S.inote[t.dataset.inote]=t.value;save()}});
+
+/* ---------- interviu ---------- */
+const INTV=POST.intv||[];
+function renderIntv(){$("#intv").innerHTML=INTV.map((q,i)=>`<div class="box" style="margin-bottom:12px"><label for="n${i}"><b>${i+1}. ${esc(q)}</b></label><textarea id="n${i}" data-note="${i}" placeholder="Răspunsul tău, în câteva idei">${esc(S.notes[i]||"")}</textarea></div>`).join("")}
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset.note!==undefined){S.notes[t.dataset.note]=t.value;save()}});
+
+/* ---------- examen final ---------- */
+const EX=window.EXAMEN||{banca:[],variante:0,model:[]};
+const LIT=/^[a-zăâîșțşţ]\)\s*/;
+/* articolele din care se dau subiecte în Examen final */
+const EXART=new Set();
+for(const s of EX.banca){
+ if(s.gen)EXART.add(s.gen.doc+":"+s.gen.art);
+ if(s.gen2)s.gen2.forEach(g=>EXART.add(g.doc+":"+g.art));
+ if(!s.gen&&!s.gen2&&docById(s.src)){const r=s.ref.replace(/alin\.\s*\([^)]*\)(?:-\([^)]*\))?/g,"");
+  for(const m of r.matchAll(/(\d+)(?:\s*[-–]\s*(\d+))?/g)){const a=+m[1],z=m[2]?+m[2]:a;for(let k=a;k<=z;k++)EXART.add(s.src+":"+k)}}
+}
+function litItems(g){const d=docById(g.doc);const b=d&&d.b.find(b=>b.t==="a"&&b.n===g.art);if(!b)return [];const P=b.p.filter(p=>!p.startsWith("§"));let i=g.alin?P.findIndex(p=>p.startsWith("("+g.alin+")")):P.findIndex((p,k)=>!LIT.test(p)&&LIT.test(P[k+1]||""));if(i<0)return [];const out=[];for(let k=i+1;k<P.length&&LIT.test(P[k]);k++)out.push(P[k]);return out}
+const itT=it=>Array.isArray(it)?it[0]:it, itP=it=>Array.isArray(it)?it[1]:null;
+function exItems(s){if(s.mc)return s.mc.ok.map(i=>s.mc.o[i]);if(s.c)return s.c.flatMap(c=>c.items.map(itT));if(s.items)return s.items.map(itT);if(s.gen)return litItems(s.gen);if(s.gen2)return s.gen2.flatMap(g=>litItems(g).map(x=>g.pre+x.replace(LIT,"")));return []}
+const PTS=0.9, fmt2=x=>x.toFixed(2).replace(".",",");
+/* formatele probei: fiecare are sloturi cu punctajul lor; fără EX.formate, sloturile din bancă × 0,90 */
+const FORMATE=EX.formate&&EX.formate.length?EX.formate:[{id:"",nume:"",sloturi:[...new Set(EX.banca.map(s=>String(s.slot)))].sort((a,b)=>a-b).map(x=>({s:x,p:PTS}))}];
+const fmtById=id=>FORMATE.find(f=>f.id===id)||FORMATE[0];
+const exSlots=f=>fmtById(f).sloturi.map(sl=>EX.banca.map((s,i)=>String(s.slot)===String(sl.s)?i:-1).filter(i=>i>=0));
+function exVarianta(k,f){return exSlots(f).map(l=>l[k%l.length])}
+function exAleatoriu(f){return exSlots(f).map(l=>l[Math.floor(Math.random()*l.length)])}
+const exPts=(st,k)=>st.pts?st.pts[k]:PTS;
+/* rândurile de barem ale unui subiect: [{t,p,ci}] – p=null înseamnă punctaj egal */
+function exRows(s){if(s.c)return s.c.flatMap((c,ci)=>c.items.map(it=>({t:itT(it),p:itP(it),ci})));return exItems(s).map((t,j)=>({t,p:s.items?itP(s.items[j]):null,ci:-1}))}
+function exScorSub(st,k){const s=EX.banca[st.s[k]],P=exPts(st,k);
+ if(s.mc){const sel=new Set((st.mc&&st.mc[k])||[]),ok=new Set(s.mc.ok);let b=0,r=0;sel.forEach(i=>ok.has(i)?b++:r++);return Math.min(P,Math.max(0,b-r)*(s.mc.v||P/s.mc.ok.length))}
+ const R=exRows(s),bif=j=>!!st.bif[k+"_"+j];
+ const part=(rows,Pp,n)=>{if(rows.some(x=>x.r.p!=null))return Math.min(Pp,rows.reduce((t,x)=>t+(bif(x.j)?(x.r.p||0):0),0));const N=n||rows.length;return Math.min(N,rows.filter(x=>bif(x.j)).length)*Pp/N};
+ const rows=R.map((r,j)=>({r,j}));
+ if(s.c)return Math.min(P,s.c.reduce((t,c,ci)=>t+part(rows.filter(x=>x.r.ci===ci),c.p,c.n),0));
+ return part(rows,P,s.n)}
+const norm=t=>t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[şș]/g,"s").replace(/[ţț]/g,"t");
+const STOP=new Set("pentru acestea acesta aceasta care sunt dupa catre privind conform cazul toate fiecare persoanei persoanele persoanelor condamnate administratiei penitenciare sistemul conditiile prevazute efectul eroarea erorii principiul trebuinte trebuintele sprijinul regimul dreptului legii".split(" "));
+const toks=t=>norm(t).split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!STOP.has(w)).map(w=>w.slice(0,6));
+function sugerat(item,ans){const k=[...new Set(toks(item.replace(LIT,"")).slice(0,10))];if(!k.length)return false;const A=new Set(toks(ans));const h=k.filter(w=>A.has(w)).length;return k.length<=2?h===k.length:h/k.length>=0.6}
+let exTimer=null;
+function renderEx(){
+ clearInterval(exTimer);
+ const st=S.ex;
+ if(st&&!st.done)return exScrie();
+ if(st&&st.done&&!st.salvat)return exCorectare();
+ const opt=Array.from({length:EX.variante},(_, k)=>`<option value="${k}">Varianta ${k+1}</option>`).join("")+'<option value="r">Variantă generată aleatoriu</option>';
+ const fopt=FORMATE.length>1?`<label>Modelul <select id="exFmt">${FORMATE.map(f=>`<option value="${f.id}">${esc(f.nume)}</option>`).join("")}</select></label>`:"";
+ const ist=S.exIst.slice().reverse();
+ $("#ex").innerHTML=`<div class="grid" style="margin-bottom:18px">
+  <div class="box"><h3>Cum arată proba</h3><ul>${(POST.examenCum||[]).map(x=>`<li>${x}</li>`).join("")}</ul></div>
+  <div class="box"><h3>Modele oficiale (anp.gov.ro)</h3><ul>${EX.model.map(m=>`<li><a href="${m.u}">${esc(m.t)}</a></li>`).join("")}</ul><p class="muted" style="font-size:14px">${POST.examenNota||""}</p></div>
+ </div>
+ <div class="box"><div class="row">${fopt}<label>Varianta <select id="exVar">${opt}</select></label><label>Timp <select id="exTimp"><option value="180">3 ore</option><option value="120">2 ore</option><option value="60">1 oră</option><option value="0">fără limită</option></select></label><button id="exStart">Începe examenul</button></div><p class="muted" id="exFmtD" style="margin:8px 0 0;font-size:14px"></p></div>
+ ${ist.length?`<h2 style="margin-top:24px">Notele tale</h2><div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Varianta</th><th>Nota</th></tr></thead><tbody>${ist.map(x=>`<tr><td>${new Date(x.t).toLocaleString("ro-RO",{dateStyle:"short",timeStyle:"short"})}</td><td>${esc(x.v)}</td><td class="n"><b>${fmt2(x.nota)}</b></td></tr>`).join("")}</tbody></table></div>`:""}`;
+ if($("#exFmt")){$("#exFmt").value=S.exFmt&&FORMATE.some(f=>f.id===S.exFmt)?S.exFmt:FORMATE[0].id;const d=()=>{const f=fmtById($("#exFmt").value);$("#exFmtD").innerHTML=f.descriere?esc(f.descriere):""};$("#exFmt").onchange=()=>{S.exFmt=$("#exFmt").value;save();d()};d()}
+ $("#exStart").onclick=()=>{const v=$("#exVar").value,m=+$("#exTimp").value,f=fmtById($("#exFmt")?$("#exFmt").value:""),fn=FORMATE.length>1?" · "+f.nume:"";S.ex={v:(v==="r"?"Aleatorie":"Varianta "+(+v+1))+fn,f:f.id,pts:f.sloturi.map(x=>x.p),s:v==="r"?exAleatoriu(f.id):exVarianta(+v,f.id),a:{},mc:{},start:Date.now(),end:m?Date.now()+m*6e4:0,done:false,bif:{}};save();renderEx()};
+}
+const exTxt=t=>esc(t).replace(/\n/g,"<br>");
+function exEnunt(s){return `<div class="exQ" style="font-weight:600;margin:6px 0">${exTxt(s.q)}</div>`+(s.cun?`<p style="margin:10px 0 4px"><b>Cunoscând prevederile:</b></p><ul style="margin:0 0 8px">${s.cun.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"")+(s.c?`<p style="margin:10px 0 4px"><b>Răspundeți la următoarele cerințe:</b></p>`:"")}
+function exCampuri(s,k,st){
+ if(s.mc){const sel=new Set((st.mc&&st.mc[k])||[]);return `<p class="muted" style="font-size:14px;margin:6px 0">Se acordă ${fmt2(s.mc.v||0)} p pentru fiecare variantă corectă identificată. Alegerea unei variante eronate duce la anularea punctajului acordat pentru identificarea unei variante corecte.</p>`+s.mc.o.map((o,i)=>`<label class="chk"><input type="checkbox" data-exmc="${k}_${i}" ${sel.has(i)?"checked":""}><span><b>${String.fromCharCode(65+i)}</b> – ${esc(o)}</span></label>`).join("")}
+ if(s.c)return s.c.map((c,ci)=>`<div style="margin-top:12px"><label for="exa${k}_${ci}"><b>${esc(c.q)}</b><br><i class="muted">(se acordă ${fmt2(c.p)} puncte pentru rezolvarea completă a cerinței)</i></label><textarea id="exa${k}_${ci}" data-exa="${k}_${ci}" style="min-height:110px" placeholder="Răspunsul tău">${esc(st.a[k+"_"+ci]||"")}</textarea></div>`).join("");
+ return `<textarea id="exa${k}" data-exa="${k}" style="min-height:130px" placeholder="Răspunsul tău">${esc(st.a[k]||"")}</textarea>`}
+function exScrie(){
+ const st=S.ex;
+ $("#ex").innerHTML=`<div class="box" style="position:sticky;top:var(--hh,64px);z-index:3;margin-bottom:14px"><div class="row" style="justify-content:space-between"><b>${esc(st.v)} · ${st.s.length} subiecte · 1 punct din oficiu</b><span>${st.end?'Timp rămas: <b id="exTm"></b>':'Fără limită de timp'}</span><button id="exPreda">Predă lucrarea</button></div></div>`+
+ st.s.map((bi,k)=>{const s=EX.banca[bi];return `<div class="box" style="margin-bottom:12px"><div class="lbl"><u>Subiectul nr. ${k+1}</u> (se acordă ${fmt2(exPts(st,k))} puncte pentru rezolvarea completă a subiectului)</div>${exEnunt(s)}${exCampuri(s,k,st)}</div>`}).join("")+`<button id="exPreda2">Predă lucrarea</button>`;
+ const tick=()=>{if(!st.end)return;const r=st.end-Date.now();const el=$("#exTm");if(el){const x=Math.max(0,r),h=Math.floor(x/36e5),m=Math.floor(x%36e5/6e4),sec=Math.floor(x%6e4/1e3);el.textContent=(h?h+" h ":"")+String(m).padStart(2,"0")+" min "+String(sec).padStart(2,"0")+" s"}if(r<=0){clearInterval(exTimer);exPreda()}};
+ tick();if(st.end)exTimer=setInterval(tick,1000);
+ $("#exPreda").onclick=$("#exPreda2").onclick=exPreda;
+}
+function exPreda(){const st=S.ex;clearInterval(exTimer);st.done=true;st.s.forEach((bi,k)=>{const s=EX.banca[bi];
+  if(s.mc){const sel=new Set((st.mc&&st.mc[k])||[]);s.mc.ok.forEach((i,j)=>{st.bif[k+"_"+j]=sel.has(i)});return}
+  exRows(s).forEach((r,j)=>{st.bif[k+"_"+j]=sugerat(r.t,(r.ci>=0?st.a[k+"_"+r.ci]:st.a[k])||"")})});save();window.scrollTo(0,0);exCorectare()}
+function exScor(){const st=S.ex;let tot=1;const per=st.s.map((bi,k)=>{const p=exScorSub(st,k);tot+=p;return p});return {tot,per}}
+function exCorectare(){
+ const st=S.ex,{tot,per}=exScor();
+ $("#ex").innerHTML=`<div class="box" style="position:sticky;top:var(--hh,64px);z-index:3;margin-bottom:14px"><div class="row" style="justify-content:space-between"><b>Corectare – ${esc(st.v)}</b><span>Nota: <b class="big" style="font-size:30px" id="exNota">${fmt2(tot)}</b></span><button id="exSalv">Salvează nota</button></div><p class="muted" style="margin:6px 0 0;font-size:14px">Aplicația a bifat elementele pe care le-a recunoscut în răspunsul tău. Verifică fiecare bifă ca un corector: bifează doar ce ai scris corect și complet.</p></div>`+
+ st.s.map((bi,k)=>{const s=EX.banca[bi],P=exPts(st,k);
+  const head=`<div class="box" style="margin-bottom:12px"><div class="row" style="justify-content:space-between"><span class="lbl">Subiectul nr. ${k+1} · ${esc(srcName(s.src))}${s.ref?", "+esc(s.ref):""}</span><b id="exp${k}">${fmt2(per[k])} / ${fmt2(P)}</b></div>${exEnunt(s)}${s.verif?'<div class="warnbox" style="font-size:14px">Cartea nu este în dosar: baremul este orientativ, verifică formulările în carte.</div>':""}`;
+  if(s.mc){const sel=new Set((st.mc&&st.mc[k])||[]),ok=new Set(s.mc.ok);return head+`<div class="lbl">Barem – ${fmt2(s.mc.v||0)} p pentru fiecare variantă corectă; o variantă greșită anulează una corectă</div>`+s.mc.o.map((o,i)=>`<div style="padding:4px 0">${ok.has(i)?'<span class="tag t-ok">corectă</span>':'<span class="tag t-bad">greșită</span>'} ${sel.has(i)?"<b>☑ ":"☐ "}${String.fromCharCode(65+i)} – ${esc(o)}${sel.has(i)?"</b>":""}</div>`).join("")+"</div>"}
+  const R=exRows(s),line=(r,j)=>`<label class="chk"><input type="checkbox" data-exb="${k}_${j}" ${st.bif[k+"_"+j]?"checked":""}><span>${esc(r.t)}${r.p!=null?` <span class="muted">(${fmt2(r.p)} p)</span>`:""}</span></label>`;
+  if(s.c)return head+s.c.map((c,ci)=>`<h4 style="margin:14px 0 4px">${esc(c.q)} <span class="muted">(${fmt2(c.p)} p)</span></h4><div class="ruled" style="white-space:pre-wrap;margin:6px 0">${esc(st.a[k+"_"+ci]||"(fără răspuns)")}</div><div class="lbl">Barem${c.n?` – oricare ${c.n} elemente`:""}</div>`+R.map((r,j)=>r.ci===ci?line(r,j):"").join("")).join("")+"</div>";
+  const n=s.n||R.length,v=P/n;
+  return head+`<div class="ruled" style="white-space:pre-wrap;margin:8px 0">${esc(st.a[k]||"(fără răspuns)")}</div><div class="lbl">Barem${R.some(r=>r.p!=null)?"":s.n&&s.n<R.length?` – oricare ${n} elemente, câte ${fmt2(v)} p`:` – câte ${fmt2(v)} p pe element`}</div>`+R.map(line).join("")+"</div>"}).join("")+`<div class="row"><button id="exSalv2">Salvează nota</button><button class="ghost" id="exRenunt">Renunță fără salvare</button></div>`;
+ $("#exSalv").onclick=$("#exSalv2").onclick=()=>{const {tot}=exScor();S.exIst.push({t:Date.now(),v:st.v,nota:Math.round(tot*100)/100});exRetineGreseli(st);S.ex=null;save();renderEx();window.scrollTo(0,0)};
+ $("#exRenunt").onclick=()=>{S.ex=null;save();renderEx()};
+}
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset.exa!==undefined&&S.ex){S.ex.a[t.dataset.exa]=t.value;save()}});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset.exb!==undefined&&S.ex){S.ex.bif[t.dataset.exb]=t.checked;save();const {tot,per}=exScor();$("#exNota").textContent=fmt2(tot);const k=t.dataset.exb.split("_")[0];$("#exp"+k).textContent=fmt2(per[k])+" / "+fmt2(exPts(S.ex,k))}
+ if(t.dataset.exmc!==undefined&&S.ex){const [k,i]=t.dataset.exmc.split("_").map(Number);S.ex.mc=S.ex.mc||{};const a=new Set(S.ex.mc[k]||[]);t.checked?a.add(i):a.delete(i);S.ex.mc[k]=[...a];save()}});
+
+/* ---------- greșeli din examen -> flashcarduri ---------- */
+function syncExCards(){
+ for(let i=CARDS.length-1;i>=0;i--)if(CARDS[i].t==="x")CARDS.splice(i,1);
+ for(const id in S.slabe){const bi=BIX[id];const s=EX.banca[bi];if(!s)continue;const I=exItems(s),m=new Set(S.slabe[id].miss);
+  const g=s.gen||(s.gen2&&s.gen2[0]);CARDS.push({id:"x:"+id,s:s.src,t:"x",q:s.q,go:g?g.doc+"|"+g.art:"",ref:`${srcName(s.src)}, ${s.ref}`,r:I.map((it,j)=>(m.has(j)?"✗ ":"✓ ")+it).join("\n")})}
+}
+function exRetineGreseli(st){
+ st.s.forEach((bi,k)=>{const s=EX.banca[bi],I=exItems(s),n=s.c?I.length:s.n||I.length,id=BID[bi];const bif=I.map((_,j)=>!!st.bif[k+"_"+j]);
+  if(bif.filter(Boolean).length>=n){if(S.slabe[id]){delete S.slabe[id];delete S.cards["x:"+id]}}
+  else{S.slabe[id]={miss:I.map((_,j)=>j).filter(j=>!bif[j]),t:Date.now()};delete S.cards["x:"+id]}});
+ syncExCards();fcSurse();
+}
+
+/* ---------- plan de studiu ---------- */
+const ORDINE=POST.ordine||LEGI.docs.map(d=>d.id);
+const zileIntre=(a,b)=>Math.round((b-a)/ZI);
+const dKey=t=>{const d=new Date(t);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
+const zz=t=>new Date(t).toLocaleDateString("ro-RO",{day:"2-digit",month:"2-digit"});
+function unitati(){
+ const law=[],ped=[];
+ for(const id of ORDINE){const d=docById(id);if(!d)continue;for(const a of arts(d)){const txt=a.p.filter(p=>!p.startsWith("§"));if(!txt.length||/^Abrogat/.test(txt[0]))continue;law.push({id:artId(id,a.n),doc:id,n:a.n})}}
+ for(const R of REZ)R.sectiuni.forEach((x,i)=>ped.push({id:R.id+":"+i,doc:R.id,i,h:x.h}));
+ return {law,ped};
+}
+function ped0(){const {ped}=unitati();return ped.find(u=>!S.ped[u.id])}
+function planAzi(){
+ const key=dKey(Date.now());
+ if(S.plan&&S.plan.d===key)return S.plan;
+ const {law,ped}=unitati(), L=law.filter(u=>!S.read[u.id]), P=ped.filter(u=>!S.ped[u.id]);
+ const zr=zileIntre(zi(),FINAL_CITIRE.getTime());
+ // capitolele de carte sunt mari: le împart uniform față de ziua în care ai început planul
+ if(!S.planStart)S.planStart=zi();
+ const D=Math.max(1,zileIntre(S.planStart,FINAL_CITIRE.getTime())), k=zileIntre(S.planStart,zi());
+ const tinta=Math.ceil(ped.length*(k+1)/D), facute=ped.length-P.length, qP=zr>0?Math.max(0,Math.min(P.length,tinta-facute)):0;
+ S.plan={d:key,recap:zr<=0,law:zr>0?L.slice(0,Math.ceil(L.length/zr)).map(u=>u.id):[],ped:P.slice(0,qP).map(u=>u.id)};
+ save();return S.plan;
+}
+function grupeaza(ids){const g=[];for(const id of ids){const [doc,n]=id.split(":");const last=g[g.length-1];if(last&&last.doc===doc)last.n.push(n);else g.push({doc,n:[n]})}return g}
+const numeDoc=id=>(docById(id)||{}).scurt||(REZ.find(r=>r.id===id)||{}).titlu||id;
+function renderAzi(el){
+ const P=planAzi(),now=zi();
+ const dueC=CARDS.filter(c=>S.cards[c.id]&&cardSt(c.id).due<=now).length, nX=Object.keys(S.slabe).length;
+ const sat=new Date().getDay()===6, zLa=zileIntre(now,PRIMA_PROBA.getTime());
+ const li=[];
+ for(const g of grupeaza(P.law)){const dn=g.n.filter(n=>S.read[g.doc+":"+n]).length;const prim=g.n.find(n=>!S.read[g.doc+":"+n])||g.n[0];
+  li.push(`<li class="${dn===g.n.length?"muted":""}">${dn===g.n.length?"✓ ":""}<b>Citește ${esc(numeDoc(g.doc))}</b>, art. ${supN(g.n[0])}${g.n.length>1?"–"+supN(g.n[g.n.length-1]):""} <span class="muted">(${dn}/${g.n.length} bifate)</span> · <a href="#citeste" data-goto="${g.doc}|${prim}">deschide</a></li>`)}
+ for(const id of P.ped){const [doc,i]=id.split(":");const R=REZ.find(r=>r.id===doc);const h=R?R.sectiuni[i].h:id;const dn=!!S.ped[id];
+  li.push(`<li class="${dn?"muted":""}">${dn?"✓ ":""}<b>${esc((POST.rezScurt||{})[doc]||doc)}</b> – ${esc(h)} <span class="muted">(${(POST.rezLipsa||[]).includes(doc)?"cartea nu e în dosar":"citește în carte, apoi bifează la rezumat"})</span> · <a href="#citeste" data-goto="${doc}|${i}">rezumat</a></li>`)}
+ if(!P.recap&&!P.ped.length){const R0=ped0();if(R0)li.push(`<li class="muted">Următorul capitol de carte (${esc(R0.h)}) vine în plan în zilele următoare; citește-l mai devreme dacă ai timp.</li>`)}
+ if(P.recap)li.push(`<li><b>Recapitulare:</b> ${zLa%2?"dă un examen final complet":"lucrează greșelile din examen și grilele greșite"}.</li>`);
+ li.push(`<li><b>Flashcarduri:</b> ${dueC} de repetat + până la 20 noi · <a href="#carduri">deschide</a></li>`);
+ if(nX)li.push(`<li><b>Recapitulează ${nX===1?"un subiect":nX+" subiecte"}</b> la care ai pierdut puncte la examen · <a href="#carduri" data-fctip="x">deschide</a></li>`);
+ if(!P.recap)li.push(sat?`<li><b>Azi e sâmbătă: dă un examen final complet</b> (3 ore) · <a href="#examen">începe</a></li>`:`<li class="muted">Examen final de probă: sâmbătă (${zz(now+((6-new Date().getDay()+7)%7)*ZI)})</li>`);
+ el.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Azi, ${new Date().toLocaleDateString("ro-RO",{weekday:"long",day:"numeric",month:"long"})}</h2><span class="muted">${zLa>0?zLa+" zile până la prima probă":""}</span></div><ul style="margin:10px 0 0;padding-left:20px;display:grid;gap:6px">${li.join("")}</ul>`;
+}
+function renderPlan(){
+ renderAzi($("#azi2"));
+ const {law,ped}=unitati(), L=law.filter(u=>!S.read[u.id]), Pd=ped.filter(u=>!S.ped[u.id]);
+ const zr=Math.max(0,zileIntre(zi(),FINAL_CITIRE.getTime()));
+ let html=(POST.primaProba?"":`<div class="box" style="margin-bottom:18px"><label for="tinta"><b>Data la care crezi că va fi prima probă</b></label><div class="row" style="margin-top:6px"><input type="date" id="tinta" value="${valTinta()}" style="width:auto"><span class="muted">Nu există încă un concurs anunțat pentru acest post. Alege o dată (implicit: peste 60 de zile); planul se recalculează. Când apare anunțul, pune data primei probe din el.</span></div></div>`)+`<div class="grid" style="margin-bottom:18px"><div class="box"><div class="lbl">Articole rămase de citit</div><div class="big">${L.length}<small>din ${law.length}</small></div></div>${ped.length?`<div class="box"><div class="lbl">Capitole de carte rămase</div><div class="big">${Pd.length}<small>din ${ped.length}</small></div></div>`:""}<div class="box"><div class="lbl">Ritm necesar</div><div class="big">${zr?Math.ceil(L.length/zr):0}<small>art./zi</small></div></div></div>`;
+ if(zr>0){
+  const qL=Math.ceil(L.length/zr)||0,sapt=[];let iL=0,iP=0;
+  for(let k=0;k<zr;k++){const t=zi()+k*ZI,d=new Date(t);const wk=k===0||d.getDay()===1?sapt.push({de:t,pana:t,law:[],ped:[]}):0;const w=sapt[sapt.length-1];w.pana=t;w.law.push(...L.slice(iL,iL+qL));const pn=Math.ceil(Pd.length*(k+1)/zr);w.ped.push(...Pd.slice(iP,pn));iL+=qL;iP=Math.max(iP,pn)}
+  html+=`<h2>Calendarul citirii</h2><div class="scroll"><table class="stack"><thead><tr><th>Săptămâna</th><th>Legislație</th>${ped.length?"<th>Pedagogie</th>":""}</tr></thead><tbody>`+
+  sapt.map(w=>`<tr><td class="n">${zz(w.de)}–${zz(w.pana)}</td><td>${grupeaza(w.law.map(u=>u.id)).map(g=>`${esc(numeDoc(g.doc))} art. ${supN(g.n[0])}–${supN(g.n[g.n.length-1])}`).join("; ")||'<span class="muted">—</span>'}</td>${ped.length?`<td>${w.ped.map(u=>esc((POST.rezScurt||{})[u.doc]||u.doc)+": "+esc(u.h)).join("; ")||'<span class="muted">—</span>'}</td>`:""}</tr>`).join("")+
+  `<tr><td class="n">${zz(FINAL_CITIRE.getTime())}–${zz(PRIMA_PROBA.getTime()-ZI)}</td><td colspan="${ped.length?2:1}"><b>Recapitulare:</b> examene finale din două în două zile, greșelile din examen, grile greșite, flashcarduri.</td></tr></tbody></table></div>`;
+ }
+ $("#plan").innerHTML=html;
+ const ti=$("#tinta");if(ti)ti.onchange=()=>{setTinta(ti.value);renderPlan()};
+}
+document.addEventListener("click",e=>{
+ const g=e.target.closest("[data-goto]");if(g){e.preventDefault();const [doc,n]=g.dataset.goto.split("|");cur=doc;$("#q").value="";if(location.hash!=="#citeste")location.hash="citeste";else renderCiteste();setTimeout(()=>{renderCiteste();const el=document.getElementById("a-"+doc+"-"+n.replace("^","_"));if(el)el.scrollIntoView({block:"start"})},80)}
+ const f=e.target.closest("[data-fctip]");if(f){$("#fcTip").value=f.dataset.fctip;fcCur=null;setTimeout(fcNext,60)}
+});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset.ped!==undefined){S.ped[t.dataset.ped]=t.checked;if(!t.checked)delete S.ped[t.dataset.ped];save()}});
+
+/* ---------- surse în liste ---------- */
+const optSurse=extra=>`<option value="toate">Toate sursele</option>`+(COM.size?`<option value="COMUN">Materia comună (și pentru ${NUME2})</option>`:"")+SURSE.filter(s=>extra(s.id)).map(s=>`<option value="${s.id}">${esc(s.nume)}</option>`).join("");
+const fcSurse=()=>{const v=$("#fcSrc").value;$("#fcSrc").innerHTML=optSurse(id=>CARDS.some(c=>c.s===id));if([...$("#fcSrc").options].some(o=>o.value===v))$("#fcSrc").value=v};fcSurse();
+$("#grSrc").innerHTML=optSurse(id=>GRILE.some(g=>g.s===id))+(GRILE.some(g=>g.s==="CONC")?`<option value="CONC">Despre concurs</option>`:"");
+$("#fcSrc").onchange=$("#fcTip").onchange=fcNext;
+
+/* ---------- testarea psihologică: exerciții de încălzire (generate, nu testele ANP) ---------- */
+const PSI={
+ bar:{t:"Atenție: barare",dur:90,d:"Un tabel de litere asemănătoare. Atinge toate literele-țintă, rând cu rând, de la stânga la dreapta. Contează și viteza, și greșelile."},
+ sir:{t:"Șiruri de numere",dur:300,d:"10 șiruri. Găsește regula și alege numărul care urmează."},
+ calc:{t:"Calcul mental",dur:120,d:"Cât mai multe operații corecte în 2 minute. Scrii rezultatul și apeși Enter."},
+ rot:{t:"Rotirea figurilor",dur:240,d:"10 itemi. Alege figura care este modelul doar rotit, nu oglindit."}};
+let PX=null,PXt=null;
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const psiIst=k=>(S.psi&&S.psi[k])||[];
+function psiTimp(){if(!PX||!PX.end)return"";const r=Math.max(0,Math.ceil((PX.end-Date.now())/1000));return`${Math.floor(r/60)}:${String(r%60).padStart(2,"0")}`}
+function psiTick(){clearInterval(PXt);PXt=setInterval(()=>{if(!PX||location.hash!=="#psihologic"){clearInterval(PXt);return}
+ const el=$("#psiT");if(el)el.textContent=psiTimp();if(PX.end&&Date.now()>=PX.end&&!PX.gata){psiGata()}},250)}
+
+/* șiruri: regula se cunoaște, deci răspunsul e sigur */
+function genSir(){
+ const t=ri(0,5);let s=[],ex="";
+ if(t===0){const d=ri(2,9),jos=Math.random()<.35,a=jos?ri(70,99):ri(1,30);for(let k=0;k<7;k++)s.push(a+(jos?-1:1)*k*d);ex=`Fiecare termen ${jos?"scade":"crește"} cu ${d}.`}
+ if(t===1){const a=ri(1,4),r=ri(2,3);for(let k=0;k<7;k++)s.push(a*r**k);ex=`Fiecare termen se înmulțește cu ${r}.`}
+ if(t===2){const a=ri(1,20),d=ri(1,4),inc=ri(1,3);let x=a,dd=d;for(let k=0;k<7;k++){s.push(x);x+=dd;dd+=inc}ex=`Diferențele cresc cu ${inc}: +${d}, +${d+inc}, +${d+2*inc}…`}
+ if(t===3){const a=ri(1,10),d1=ri(2,5),b=ri(30,50),d2=ri(1,4);for(let k=0;k<7;k++)s.push(k%2?b-((k-1)/2)*d2:a+(k/2)*d1);ex=`Două șiruri întrețesute: pe pozițiile impare +${d1}, pe cele pare −${d2}.`}
+ if(t===4){let x=ri(1,5),y=ri(2,7);s.push(x,y);while(s.length<7){s.push(s[s.length-1]+s[s.length-2])}ex="Fiecare termen este suma celor doi dinaintea lui."}
+ if(t===5){const c=ri(1,5);let x=ri(2,6);for(let k=0;k<7;k++){s.push(x);x=k%2?x*2:x+c}ex=`Operațiile alternează: +${c}, apoi ×2.`}
+ const ans=s[6],dif=s[6]-s[5];
+ const cand=[ans+1,ans-1,ans+2,ans-2,s[5]+(s[5]-s[4]),ans+dif,ans+10,ans-10].filter(x=>x!==ans&&x>=0);
+ const o=[ans,...shuffle([...new Set(cand)]).slice(0,3)];
+ return{q:s.slice(0,6).join(", ")+", …",o:shuffle(o),a:ans,ex}}
+
+/* figuri: pentomine fără simetrie de oglindire, deci oglinda nu coincide niciodată cu o rotire */
+const PENTO=[[[0,0],[0,1],[0,2],[0,3],[1,3]],[[0,0],[0,1],[1,1],[1,2],[1,3]],[[0,0],[1,0],[0,1],[1,1],[0,2]],[[0,1],[1,0],[1,1],[1,2],[1,3]],[[1,0],[2,0],[0,1],[1,1],[1,2]]];
+const fNorm=c=>{const mx=Math.min(...c.map(p=>p[0])),my=Math.min(...c.map(p=>p[1]));return c.map(([x,y])=>[x-mx,y-my]).sort((a,b)=>a[0]-b[0]||a[1]-b[1])};
+const fRot=(c,n)=>{for(let i=0;i<n;i++)c=c.map(([x,y])=>[-y,x]);return fNorm(c)};
+const fMir=c=>fNorm(c.map(([x,y])=>[-x,y]));
+function fSvg(c,lbl){const z=18;return`<svg viewBox="-2 -2 ${4*z+4} ${4*z+4}" width="76" height="76" role="img" aria-label="${lbl}">${c.map(([x,y])=>`<rect x="${x*z}" y="${y*z}" width="${z}" height="${z}" fill="currentColor" stroke="var(--bg)" stroke-width="2"/>`).join("")}</svg>`}
+function genRot(){
+ const b=PENTO[ri(0,PENTO.length-1)],r0=ri(0,3);let r1=ri(0,3);while(r1===r0)r1=ri(0,3);
+ const m=fMir(b),rs=shuffle([0,1,2,3]).slice(0,3);
+ const o=shuffle([{c:fRot(b,r1),ok:1},...rs.map(r=>({c:fRot(m,r),ok:0}))]);
+ return{model:fRot(b,r0),o,a:o.findIndex(x=>x.ok),ex:"Celelalte trei sunt imaginea în oglindă a modelului (rotită), oricât le-ai învârti nu se suprapun peste model."}}
+
+function genCalc(){const t=ri(0,3);let a,b,q,r;
+ if(t===0){a=ri(12,89);b=ri(12,89);q=`${a} + ${b}`;r=a+b}
+ if(t===1){a=ri(30,99);b=ri(11,a-1);q=`${a} − ${b}`;r=a-b}
+ if(t===2){a=ri(3,9);b=ri(6,19);q=`${a} × ${b}`;r=a*b}
+ if(t===3){b=ri(3,9);r=ri(4,15);a=b*r;q=`${a} : ${b}`}
+ return{q,r}}
+
+function psiStart(k){
+ const cuTimp=$("#psiCuTimp")?$("#psiCuTimp").checked:true;
+ PX={k,start:Date.now(),end:cuTimp?Date.now()+PSI[k].dur*1000:0,gata:false};
+ if(k==="bar"){const L=["b","d","p","q"],tinta=L[ri(0,3)];PX.tinta=tinta;PX.cel=Array.from({length:120},()=>L[ri(0,3)]);PX.m={}}
+ if(k==="sir")PX.it=Array.from({length:10},genSir),PX.r={};
+ if(k==="rot")PX.it=Array.from({length:10},genRot),PX.r={};
+ if(k==="calc")PX.cur=genCalc(),PX.ok=0,PX.gr=0,PX.log=[];
+ renderPsi();psiTick()}
+
+const pl=(n,s,p)=>n===1?"o "+s:n+(n%100>=20||n%100===0&&n>0?" de ":" ")+p;
+function psiScor(){const k=PX.k;
+ if(k==="bar"){const idx=Object.keys(PX.m).map(Number);const ult=idx.length?Math.max(...idx):-1;let c=0,e=0,o=0,tot=0;
+  PX.cel.forEach((l,i)=>{if(i>ult)return;const t=l===PX.tinta;if(t)tot++;if(PX.m[i]){t?c++:e++}else if(t)o++});
+  return{p:tot?Math.max(0,Math.round(100*(c-e)/tot)):0,txt:`${pl(c,"țintă găsită","ținte găsite")}, ${pl(o,"țintă omisă","ținte omise")}, ${pl(e,"literă bifată greșit","litere bifate greșit")}; ai parcurs ${ult+1} din 120 de litere.`}}
+ if(k==="sir"||k==="rot"){let c=0;PX.it.forEach((x,i)=>{if(PX.r[i]!==undefined&&(k==="sir"?x.o[PX.r[i]]===x.a:PX.r[i]===x.a))c++});return{p:c*10,txt:`${pl(c,"răspuns corect","răspunsuri corecte")} din 10.`}}
+ if(k==="calc")return{p:PX.ok,txt:`${pl(PX.ok,"operație corectă","operații corecte")}, ${pl(PX.gr,"greșită","greșite")}.`}}
+
+function psiGata(){if(!PX||PX.gata)return;PX.gata=true;clearInterval(PXt);const r=psiScor();
+ S.psi=S.psi||{};(S.psi[PX.k]=S.psi[PX.k]||[]).push({t:Date.now(),p:r.p});S.psi[PX.k]=S.psi[PX.k].slice(-20);save();renderPsi()}
+
+function renderPsi(){
+ const el=$("#psi");if(!el)return;
+ const alege=`<div class="row" style="margin-bottom:12px">${Object.entries(PSI).map(([k,v])=>`<button class="${PX&&PX.k===k?"":"ghost"}" data-psi="${k}">${v.t}</button>`).join("")}</div>
+  <label class="chk" style="border:0;max-width:320px"><input type="checkbox" id="psiCuTimp" ${PX&&!PX.end?"":"checked"}> Cu cronometru</label>`;
+ if(!PX){el.innerHTML=alege+`<div class="grid">${Object.entries(PSI).map(([k,v])=>{const h=psiIst(k);return`<div class="box"><h3>${v.t}</h3><p style="margin:0 0 8px">${v.d}</p><p class="muted" style="margin:0">Timp: ${v.dur>=120?v.dur/60+" minute":v.dur+" de secunde"}${h.length?` · ultimele: ${h.slice(-5).map(x=>x.p).join(", ")}`:""}</p></div>`}).join("")}</div>`;return}
+ const k=PX.k,v=PSI[k];
+ const bara=`<div class="box" style="position:sticky;top:var(--hh,64px);z-index:3;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px"><b>${v.t}</b>${PX.end&&!PX.gata?`<span>Timp rămas: <b id="psiT" style="font-variant-numeric:tabular-nums">${psiTimp()}</b></span>`:""}${PX.gata?"":`<button id="psiFin">Termină</button>`}</div>`;
+ let corp="";
+ if(PX.gata){const r=psiScor(),h=psiIst(k);
+  corp=`<div class="ruled"><p style="margin:0 0 6px"><b>Rezultat: ${k==="calc"?pl(r.p,"operație corectă","operații corecte"):r.p+" din 100"}</b></p><p style="margin:0">${r.txt}</p>${h.length>1?`<p class="muted" style="margin:6px 0 0">Încercările tale: ${h.slice(-8).map(x=>x.p).join(" · ")}</p>`:""}</div>`;
+  if(k==="sir"||k==="rot")corp+=`<h3 style="margin-top:16px">Rezolvări</h3>`+PX.it.map((x,i)=>{const rr=PX.r[i],ok=rr!==undefined&&(k==="sir"?x.o[rr]===x.a:rr===x.a);
+   return`<div class="art"><p style="margin:0"><b>${i+1}.</b> ${k==="sir"?`${esc(x.q)} → <b>${x.a}</b>`:"Figura corectă: varianta "+(x.a+1)} ${ok?'<span class="tag t-ok">corect</span>':rr===undefined?'<span class="tag t-warn">fără răspuns</span>':'<span class="tag t-bad">greșit</span>'}</p><p class="muted" style="margin:2px 0 0">${esc(x.ex)}</p></div>`}).join("");
+  corp+=`<div class="row" style="margin-top:14px"><button data-psi="${k}">Încă o rundă</button><button class="ghost" id="psiInapoi">Înapoi la exerciții</button></div>`;
+ }else if(k==="bar"){
+  corp=`<p>Atinge toate literele <b style="font-size:22px">${PX.tinta}</b>. A doua atingere anulează bifa.</p><div class="psiGrid" role="group" aria-label="Tabel de litere">${PX.cel.map((l,i)=>`<button class="pc${PX.m[i]?" on":""}" data-pc="${i}" aria-pressed="${PX.m[i]?"true":"false"}">${l}</button>`).join("")}</div>`;
+ }else if(k==="sir"||k==="rot"){
+  corp=PX.it.map((x,i)=>`<div class="box" style="margin-bottom:10px"><p style="margin:0 0 8px"><b>${i+1}.</b> ${k==="sir"?`<span style="font-size:19px;font-variant-numeric:tabular-nums">${esc(x.q)}</span>`:`Model:</p><div style="color:var(--blue)">${fSvg(x.model,"model")}</div><p style="margin:6px 0">Care variantă este modelul rotit?`}</p>
+   <div class="${k==="sir"?"psiOpt":"row"}">${x.o.map((o,j)=>`<button class="opt${PX.r[i]===j?" sel":""}" data-pr="${i}:${j}" aria-pressed="${PX.r[i]===j}" style="${k==="rot"?"padding:6px 10px":"text-align:center;padding:8px 4px;font-variant-numeric:tabular-nums"}">${k==="sir"?o:`<span class="muted" style="font-size:13px">${j+1}</span>${fSvg(o.c,"varianta "+(j+1))}`}</button>`).join("")}</div></div>`).join("");
+ }else if(k==="calc"){
+  corp=`<div class="box" style="text-align:center"><p class="big" style="font-size:44px;margin:6px 0">${PX.cur.q} = ?</p><input id="psiIn" type="text" inputmode="numeric" autocomplete="off" aria-label="Rezultat" style="max-width:180px;text-align:center;font-size:24px;min-height:52px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">
+   <p class="muted" style="margin:8px 0 0">Corecte: <b>${PX.ok}</b> · greșite: ${PX.gr}${PX.log.length?` · ultima: ${esc(PX.log[PX.log.length-1])}`:""}</p></div>`;
+ }
+ el.innerHTML=(PX.gata?alege:"")+bara+corp;
+ const inp=$("#psiIn");if(inp){inp.focus();inp.onkeydown=e=>{if(e.key!=="Enter"||inp.value.trim()==="")return;const ok=+inp.value.trim()===PX.cur.r;ok?PX.ok++:PX.gr++;PX.log.push(`${PX.cur.q} = ${PX.cur.r}${ok?" ✓":" (tu: "+inp.value.trim()+")"}`);PX.cur=genCalc();renderPsi()}}
+}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("[data-psi]");if(b){psiStart(b.dataset.psi);return}
+ if(e.target.closest("#psiFin")){psiGata();return}
+ if(e.target.closest("#psiInapoi")){PX=null;renderPsi();return}
+ const c=e.target.closest("[data-pc]");if(c&&PX&&!PX.gata){const i=+c.dataset.pc;PX.m[i]?delete PX.m[i]:PX.m[i]=1;c.classList.toggle("on",!!PX.m[i]);c.setAttribute("aria-pressed",PX.m[i]?"true":"false");return}
+ const r=e.target.closest("[data-pr]");if(r&&PX&&!PX.gata){const[i,j]=r.dataset.pr.split(":").map(Number);PX.r[i]=j;r.parentElement.querySelectorAll("[data-pr]").forEach(x=>{const on=x===r;x.classList.toggle("sel",on);x.setAttribute("aria-pressed",on)});}
+});
+
+/* ---------- spețe ---------- */
+const SP=window.SPETE||{TIPURI:{},MODELE:[],lista:[]};
+const spMax=c=>{const P=c.b.map(x=>x[1]).sort((a,b)=>b-a);return (c.n?P.slice(0,c.n):P).reduce((a,b)=>a+b,0)};
+const spCer=(st,ci,c)=>{const P=c.b.map((x,j)=>st.bif[ci+"_"+j]?x[1]:0).filter(Boolean).sort((a,b)=>b-a);return (c.n?P.slice(0,c.n):P).reduce((a,b)=>a+b,0)};
+const spTot=x=>x.c.reduce((t,c)=>t+spMax(c),0);
+const spSt=id=>S.sp[id]||(S.sp[id]={a:{},bif:{},faza:0});
+const r2=x=>Math.round(x*100)/100;
+function renderSp(){
+ const el=$("#sp");
+ if(S.spCur&&SP.lista.find(x=>x.id===S.spCur))return spDeschis(el);
+ const L=SP.lista.filter(x=>!S.spF||x.tip===S.spF);
+ const rez=SP.lista.filter(x=>S.sp[x.id]&&S.sp[x.id].p!=null).length;
+ el.innerHTML=`<div class="grid" style="margin-bottom:18px">
+  <div class="box"><h3>Cum lucrezi</h3><ul style="padding-left:20px;margin:0"><li>scrie răspunsul ca la examen: cu termenii legii și cu trimiterea la articol;</li><li>apasă „Vezi baremul” și bifează doar elementele scrise corect și complet;</li><li>la „oricare n elemente” se punctează cel mult n;</li><li>ai rezolvat <b>${rez}</b> din ${SP.lista.length} spețe.</li></ul></div>
+  <div class="box"><h3>Modele oficiale (anp.gov.ro)</h3><ul style="padding-left:20px;margin:0;font-size:15px">${SP.MODELE.map(m=>`<li><a href="${m.u}">${esc(m.t)}</a></li>`).join("")}</ul><p class="muted" style="font-size:14px;margin:8px 0 0">Spețele din aplicație sunt scrise după aceste modele, nu sunt subiectele comisiei. ${POST.speteNota||""}</p></div>
+ </div>
+ <div class="spTip" role="group" aria-label="Tipul spețelor"><button class="${S.spF?"ghost":""}" data-spf="">Toate (${SP.lista.length})</button>${Object.entries(SP.TIPURI).map(([k,v])=>`<button class="${S.spF===k?"":"ghost"}" data-spf="${k}">${esc(v)} (${SP.lista.filter(x=>x.tip===k).length})</button>`).join("")}</div>
+ <div class="row" style="margin-bottom:14px"><button id="spRand">Speță la întâmplare</button><span class="muted">alege una pe care nu ai rezolvat-o încă</span></div>
+ <div class="spList">${L.map(x=>{const st=S.sp[x.id],T=spTot(x);const sc=st&&st.p!=null?`<span class="tag ${st.p>=T*0.7?"t-ok":st.p>=T*0.5?"t-warn":"t-bad"}">${fmt2(st.p)} / ${fmt2(T)} p</span>`:st&&(st.faza||Object.values(st.a).some(Boolean))?'<span class="tag t-warn">începută</span>':"";
+  return `<button class="spItem" data-spo="${x.id}"><span class="lbl">${esc(SP.TIPURI[x.tip]||x.tip)}</span><b>${esc(x.t)}</b><span>${sc}</span></button>`}).join("")}</div>`;
+}
+function spDeschis(el){
+ const x=SP.lista.find(y=>y.id===S.spCur),st=spSt(x.id),T=spTot(x);
+ const tot=x.c.reduce((t,c,ci)=>t+spCer(st,ci,c),0);
+ const hdr=`<div class="row" style="justify-content:space-between;margin-bottom:12px"><button class="ghost" id="spInapoi">← Toate spețele</button>${st.faza?`<span>Punctaj: <b id="spTot" style="font-size:22px">${fmt2(tot)}</b> / ${fmt2(T)}</span>`:`<span class="muted">${fmt2(T)} puncte</span>`}</div>`;
+ const acte=x.cun||[...new Set(x.c.map(c=>(c.g||"").split("|")[0]).filter(Boolean))].map(id=>(SP.ACTE||{})[id]).filter(Boolean);
+ const caz=`<div class="lbl">${esc(SP.TIPURI[x.tip]||"")}</div><h2 style="margin-top:4px">${esc(x.t)}</h2><p style="margin:8px 0 4px"><b>Citiți cu atenție cazul descris mai jos:</b></p><div class="ruled spCaz" style="margin-bottom:12px">${esc(x.caz)}</div>${acte.length?`<p style="margin:8px 0 4px"><b>Cunoscând prevederile:</b></p><ul style="margin:0 0 10px">${acte.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>`:""}<p style="margin:8px 0"><b>Răspundeți la următoarele cerințe:</b></p>`;
+ const cer=x.c.map((c,ci)=>{const M=spMax(c);
+  if(!st.faza)return `<div class="box" style="margin-bottom:12px"><label for="spa${ci}"><b>${esc(c.q)}</b><br><i class="muted">(se acordă ${fmt2(M)} puncte pentru rezolvarea completă a cerinței)</i></label><textarea id="spa${ci}" data-spa="${ci}" style="min-height:110px" placeholder="Răspunsul tău">${esc(st.a[ci]||"")}</textarea></div>`;
+  return `<div class="box" style="margin-bottom:12px"><div class="row" style="justify-content:space-between"><b>${esc(c.q)}</b><b id="spc${ci}">${fmt2(spCer(st,ci,c))} / ${fmt2(M)}</b></div>
+  <div class="ruled" style="white-space:pre-wrap;margin:8px 0">${esc(st.a[ci]||"(fără răspuns)")}</div>
+  <div class="row" style="justify-content:space-between"><span class="lbl">Barem${c.n?` – oricare ${c.n} elemente`:""}</span>${c.g?`<a href="#" data-goto="${c.g}">Citește articolul</a>`:""}</div>
+  ${c.b.map((b,j)=>`<label class="chk"><input type="checkbox" data-spb="${ci}_${j}" ${st.bif[ci+"_"+j]?"checked":""}><span>${esc(b[0])} <span class="muted">(${fmt2(b[1])} p)</span></span></label>`).join("")}</div>`}).join("");
+ const mod=(x.m||[]).length?`<p class="muted" style="font-size:14px">Tip de speță întâlnit în: ${x.m.map(i=>SP.MODELE[i]).filter(Boolean).map(m=>`<a href="${m.u}">${esc(m.t)}</a>`).join("; ")}</p>`:"";
+ const btn=st.faza?`<div class="row"><button id="spSalv">Salvează punctajul</button><button class="ghost" id="spReia">Rezolvă din nou</button></div>`:`<div class="row"><button id="spBarem">Vezi baremul</button><span class="muted">răspunsurile se salvează automat</span></div>`;
+ el.innerHTML=hdr+caz+cer+btn+mod;
+ $("#spInapoi").onclick=()=>{S.spCur=null;save();renderSp();window.scrollTo(0,0)};
+ if(!st.faza)$("#spBarem").onclick=()=>{st.faza=1;x.c.forEach((c,ci)=>c.b.forEach((b,j)=>{st.bif[ci+"_"+j]=sugerat(b[0],st.a[ci]||"")}));save();renderSp();window.scrollTo(0,0)};
+ else{$("#spSalv").onclick=()=>{st.p=r2(x.c.reduce((t,c,ci)=>t+spCer(st,ci,c),0));st.t=Date.now();S.spCur=null;save();renderSp();window.scrollTo(0,0)};
+  $("#spReia").onclick=()=>{S.sp[x.id]={a:{},bif:{},faza:0,p:st.p,t:st.t};save();renderSp();window.scrollTo(0,0)}}
+}
+document.addEventListener("click",e=>{const t=e.target.closest("[data-spf],[data-spo],#spRand");if(!t)return;
+ if(t.id==="spRand"){const L=SP.lista.filter(x=>(!S.spF||x.tip===S.spF)&&!(S.sp[x.id]&&S.sp[x.id].p!=null));const P=L.length?L:SP.lista.filter(x=>!S.spF||x.tip===S.spF);S.spCur=shuffle(P)[0].id}
+ else if(t.dataset.spf!==undefined)S.spF=t.dataset.spf;else S.spCur=t.dataset.spo;
+ save();renderSp();if(S.spCur)window.scrollTo(0,0)});
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset.spa!==undefined&&S.spCur){spSt(S.spCur).a[t.dataset.spa]=t.value;save()}});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset.spb===undefined||!S.spCur)return;const x=SP.lista.find(y=>y.id===S.spCur),st=spSt(x.id);st.bif[t.dataset.spb]=t.checked;save();
+ const ci=+t.dataset.spb.split("_")[0];$("#spc"+ci).textContent=fmt2(spCer(st,ci,x.c[ci]))+" / "+fmt2(spMax(x.c[ci]));$("#spTot").textContent=fmt2(x.c.reduce((a,c,k)=>a+spCer(st,k,c),0))});
+
+/* ---------- rutare ---------- */
+const VIEWS=["acasa","plan","concurs","psihologic","citeste","carduri","grile","spete","examen","calculator","interviu"];
+function route(){
+ const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"acasa";
+ $$("section[data-v]").forEach(s=>s.classList.toggle("on",s.dataset.v===v));
+ $$("#nav a").forEach(a=>a.toggleAttribute("aria-current",a.getAttribute("href")==="#"+v)&&a.setAttribute("aria-current","page"));
+ if(v==="acasa"){renderAcasa();renderAzi($("#azi"));progInfo()}if(v==="plan")renderPlan();if(v==="concurs")renderConcurs();if(v==="psihologic")renderPsi();if(v==="citeste")renderCiteste();
+ if(v==="carduri"&&!fcCur)fcNext();if(v==="grile"&&!Q)renderQ();if(v==="examen")renderEx();if(v==="spete")renderSp();if(v==="calculator"){renderCalcTest();renderCalc()}if(v==="interviu"){renderGhid();renderIntv()}
+ window.scrollTo(0,0);
+ const na=$('#nav a[aria-current]');if(na)na.scrollIntoView({block:"nearest",inline:"nearest"});
+}
+syncExCards();
+/* înălțimea antetului fix, pentru casetele „lipicioase” (cronometru, punctaj) */
+const hdr=document.querySelector("header");if(hdr&&window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty("--hh",(hdr.offsetHeight+8)+"px")).observe(hdr);
+addEventListener("hashchange",route);route();
+if(!LEGI.docs.length)document.querySelector("main").insertAdjacentHTML("afterbegin",'<div class="warnbox">Nu s-au putut încărca textele legale (date/legi.js). Verifică dacă folderul „date” este lângă index.html.</div>');
+}

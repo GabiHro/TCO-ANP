@@ -1,0 +1,29 @@
+{
+ "name": "Pregătire concurs ANP",
+ "short_name": "Concurs ANP",
+ "description": "Pregătire pentru concursul de trecere a agenților în categoria ofițerilor: ofițer profesor (reintegrare, evidență) și ofițer PCT.",
+ "lang": "ro",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#ffffff",
+ "theme_color": "#1d3c8f",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
