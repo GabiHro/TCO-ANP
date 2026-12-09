@@ -121,7 +121,7 @@ textarea{min-height:90px}
  <a href="pct.html" data-post="pct"><span>Ofițer PCT<small>prevenirea criminalității și terorismului</small></span></a>
  <a href="evid.html" data-post="evid"><span>Profesor – evidență<small>evidență deținuți · anunț 49192/2026</small></span></a>
 </div><nav id="nav">
- <a href="#acasa">Acasă</a><a href="#plan">Plan de studiu</a><a href="#concurs">Concursul</a><a href="#psihologic">Testare psihologică</a><a href="#citeste">Citește</a><a href="#carduri">Flashcarduri</a><a href="#grile">Grile</a><a href="#spete">Spețe</a><a href="#examen">Examen final</a><a href="#calculator">Proba calculator</a><a href="#interviu">Interviu</a>
+ <a href="#acasa">Acasă</a><a href="#stiai">Știai că?</a><a href="#plan">Plan de studiu</a><a href="#concurs">Concursul</a><a href="#psihologic">Testare psihologică</a><a href="#citeste">Citește</a><a href="#carduri">Flashcarduri</a><a href="#grile">Grile</a><a href="#spete">Spețe</a><a href="#examen">Examen final</a><a href="#calculator">Proba calculator</a><a href="#interviu">Interviu</a>
 </nav></div></header>
 <main class="wrap">
 
@@ -149,6 +149,12 @@ textarea{min-height:90px}
   </details>
   <p class="muted" id="progInfo" style="font-size:14px;margin-bottom:0"></p>
  </div>
+</section>
+
+<section data-v="stiai">
+ <h1>Știai că?</h1>
+ <p class="lede">Fapte scurte din bibliografia postului, ușor de ținut minte. Sub fiecare fapt poți deschide textul exact al articolului.</p>
+ <div id="stiaiBox"></div>
 </section>
 
 <section data-v="plan">
@@ -313,6 +319,7 @@ addEventListener("load",()=>{try{const c=document.querySelector(".posturi [aria-
 document.addEventListener("click",e=>{const a=e.target.closest(".posturi a[data-post]");if(a)try{localStorage.setItem("anp-post",a.dataset.post)}catch(x){}});</script>
 <script src="date/comun.js"></script>
 <script src="date/post.js"></script>
+<script src="date/stiai.js"></script>
 <script src="app.js"></script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>

@@ -668,13 +668,47 @@ document.addEventListener("input",e=>{const t=e.target;if(t.dataset.spa!==undefi
 document.addEventListener("change",e=>{const t=e.target;if(t.dataset.spb===undefined||!S.spCur)return;const x=SP.lista.find(y=>y.id===S.spCur),st=spSt(x.id);st.bif[t.dataset.spb]=t.checked;save();
  const ci=+t.dataset.spb.split("_")[0];$("#spc"+ci).textContent=fmt2(spCer(st,ci,x.c[ci]))+" / "+fmt2(spMax(x.c[ci]));$("#spTot").textContent=fmt2(x.c.reduce((a,c,k)=>a+spCer(st,k,c),0))});
 
+/* ---------- știai că ---------- */
+const STI=(window.STIAI||[]).map(f=>Object.assign({},f,{id:"s"+hsh(f.d+"|"+f.r+"|"+f.t)}));
+let stiI=null,stiLege=false;
+const stiSursa=f=>`${esc((docById(f.d)||{}).scurt||f.d)}, ${supN(f.r)}`;
+function stiLista(){const F=S.stiF||"";return STI.filter(f=>(!F||f.d===F)&&!(S.stiAsc&&S.sti&&S.sti[f.id]))}
+function renderStiai(){const bx=$("#stiaiBox");if(!bx)return;S.sti=S.sti||{};
+ if(!STI.length){bx.innerHTML='<p class="muted">Nu există încă fapte pentru acest post.</p>';return}
+ if(S.stiF&&!STI.some(f=>f.d===S.stiF))S.stiF="";
+ const L=stiLista(),docs=[...new Set(STI.map(f=>f.d))],stiu=STI.filter(f=>S.sti[f.id]).length;
+ if(stiI==null||stiI>=L.length)stiI=L.length?Math.floor(Math.random()*L.length):0;
+ const f=L[stiI];
+ bx.innerHTML=`<div class="row" style="margin-bottom:12px;flex-wrap:wrap;gap:10px"><label>Actul: <select id="stiF"><option value="">Toate actele (${STI.length})</option>${docs.map(d=>`<option value="${esc(d)}"${S.stiF===d?" selected":""}>${esc((docById(d)||{}).scurt||d)} (${STI.filter(x=>x.d===d).length})</option>`).join("")}</select></label><label class="chk"><input type="checkbox" id="stiAsc"${S.stiAsc?" checked":""}><span>Ascunde ce știu deja</span></label><span class="muted">Știi ${stiu} din ${STI.length}</span></div>`+
+ (f?`<div class="box"><div class="muted" style="font-size:14px">Faptul ${stiI+1} din ${L.length}</div><p style="font-size:19px;line-height:1.5;margin:8px 0 4px"><b>Știai că</b> ${esc(f.t)}</p><p class="muted" style="margin:0">${stiSursa(f)}</p>${stiLege?legeHTML(f.d,f.r):""}
+  <div class="row" style="margin-top:14px;flex-wrap:wrap;gap:8px"><button class="ghost" id="stiLeg" aria-expanded="${stiLege}">${stiLege?"Ascunde textul legii":"Arată textul legii"}</button><button id="stiStiu">${S.sti[f.id]?"Știu ✓ (anulează)":"Știam deja ✓"}</button></div>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><button class="ghost" id="stiPrev">← Anterior</button><button class="ghost" id="stiRand">La întâmplare</button><button class="ghost" id="stiNext">Următorul →</button></div></div>`
+ :`<div class="box"><p style="margin:0">Le știi pe toate din această selecție. Debifează „Ascunde ce știu deja” ca să le revezi.</p></div>`)+
+ (L.length?`<details style="margin-top:18px"><summary>Toate faptele din selecție (${L.length})</summary><ol style="padding-inline-start:22px">${L.map((x,i)=>`<li style="margin:6px 0"><a href="#stiai" data-stii="${i}">Știai că ${esc(x.t)}</a> <span class="muted" style="font-size:14px">(${stiSursa(x)})${S.sti[x.id]?" ✓":""}</span></li>`).join("")}</ol></details>`:"");
+ const muta=i=>{stiI=(i+L.length)%L.length;stiLege=false;renderStiai()};
+ $("#stiF").onchange=e=>{S.stiF=e.target.value;stiI=null;stiLege=false;save();renderStiai()};
+ $("#stiAsc").onchange=e=>{S.stiAsc=e.target.checked;stiI=null;stiLege=false;save();renderStiai()};
+ if(!f)return;
+ $("#stiLeg").onclick=()=>{stiLege=!stiLege;renderStiai()};
+ $("#stiStiu").onclick=()=>{if(S.sti[f.id])delete S.sti[f.id];else S.sti[f.id]=Date.now();save();if(S.stiAsc&&S.sti[f.id]){stiLege=false;if(stiI>=L.length-1)stiI=0}renderStiai()};
+ $("#stiPrev").onclick=()=>muta(stiI-1);$("#stiNext").onclick=()=>muta(stiI+1);
+ $("#stiRand").onclick=()=>{if(L.length<2)return;let j;do j=Math.floor(Math.random()*L.length);while(j===stiI);muta(j)};
+ for(const a of bx.querySelectorAll("[data-stii]"))a.onclick=e=>{e.preventDefault();muta(+a.dataset.stii);window.scrollTo(0,0)};
+}
+/* faptul zilei, pe pagina Acasă */
+function renderStiZi(){if(!STI.length||!$("#azi"))return;let bx=$("#stiaiZi");
+ if(!bx){bx=document.createElement("div");bx.id="stiaiZi";bx.className="box";bx.style.marginBottom="22px";$("#azi").after(bx)}
+ const z=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5),f=STI[z%STI.length];
+ bx.innerHTML=`<div class="lbl">Faptul zilei</div><p style="margin:6px 0 4px;line-height:1.5"><b>Știai că</b> ${esc(f.t)}</p><p class="muted" style="margin:0 0 8px;font-size:14px">${stiSursa(f)}</p><a href="#stiai" id="stiZiLink">Vezi textul legii și alte fapte</a>`;
+ $("#stiZiLink").onclick=()=>{S.stiF="";S.stiAsc=false;stiI=STI.indexOf(f);stiLege=true;save()}}
+
 /* ---------- rutare ---------- */
-const VIEWS=["acasa","plan","concurs","psihologic","citeste","carduri","grile","spete","examen","calculator","interviu"];
+const VIEWS=["acasa","stiai","plan","concurs","psihologic","citeste","carduri","grile","spete","examen","calculator","interviu"];
 function route(){
  const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"acasa";
  $$("section[data-v]").forEach(s=>s.classList.toggle("on",s.dataset.v===v));
  $$("#nav a").forEach(a=>a.toggleAttribute("aria-current",a.getAttribute("href")==="#"+v)&&a.setAttribute("aria-current","page"));
- if(v==="acasa"){renderAcasa();renderAzi($("#azi"));progInfo()}if(v==="plan")renderPlan();if(v==="concurs")renderConcurs();if(v==="psihologic")renderPsi();if(v==="citeste")renderCiteste();
+ if(v==="acasa"){renderAcasa();renderAzi($("#azi"));renderStiZi();progInfo()}if(v==="stiai")renderStiai();if(v==="plan")renderPlan();if(v==="concurs")renderConcurs();if(v==="psihologic")renderPsi();if(v==="citeste")renderCiteste();
  if(v==="carduri"&&!fcCur)fcNext();if(v==="grile"&&!Q)renderQ();if(v==="examen")renderEx();if(v==="spete")renderSp();if(v==="calculator"){renderCalcTest();renderCalc()}if(v==="interviu"){renderGhid();renderIntv()}
  window.scrollTo(0,0);
  const na=$('#nav a[aria-current]');if(na)na.scrollIntoView({block:"nearest",inline:"nearest"});
