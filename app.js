@@ -1,14 +1,14 @@
 {
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const LEGI=window.LEGI||{docs:[],cloze:[]}, GRILE=window.GRILE||[], REZ=window.REZUMATE||[];
+const LEGI=window.LEGI||{docs:[],cloze:[]}, GRILE=(window.GRILE||[]).filter(Boolean), REZ=window.REZUMATE||[];
 const POST=window.POST||{};
 const KEY=POST.key;
 let S={read:{},cards:{},q:{},dosar:{},calc:{},notes:{},ex:null,exIst:[],ped:{},plan:null,slabe:{},ct:null,ctIst:[],inote:{},psi:{},sp:{},spCur:null,spF:""};
 try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v)S=Object.assign(S,v)}catch(e){}
 /* id-uri stabile: progresul nu mai depinde de poziția întrebărilor în fișierele de date */
 const hsh=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)};
-const GID=(window.GRILE||[]).map(g=>"g"+hsh(g.s+"|"+g.q));
+const GID=GRILE.map(g=>"g"+hsh(g.s+"|"+g.q));
 const BID=((window.EXAMEN||{}).banca||[]).map(s=>"b"+hsh(s.src+"|"+s.q)), BIX=Object.fromEntries(BID.map((id,i)=>[id,i]));
 const CID=((window.LEGI||{}).cloze||[]).map(c=>"c:"+c.d+":"+c.n+":"+hsh(c.q));
 function migreaza(x){
