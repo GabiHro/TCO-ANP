@@ -20,6 +20,7 @@ function migreaza(x){
 }
 migreaza(S);
 const save=()=>{if(!S.primaActiv&&(Object.keys(S.read).length||Object.keys(S.q).length||Object.keys(S.cards).length))S.primaActiv=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+window.PSIHO_STARE={get S(){return S},save};
 /* ---------- materia comună (aceleași articole în ambele bibliografii) ---------- */
 const CM=window.COMUN||{docs:{},chei:{}};
 const COM=new Set(Object.entries(CM.docs).flatMap(([d,a])=>a.map(n=>d+":"+n)));
@@ -391,7 +392,8 @@ function renderEx(){
  const st=S.ex;
  if(st&&!st.done)return exScrie();
  if(st&&st.done&&!st.salvat)return exCorectare();
- const opt=Array.from({length:EX.variante},(_, k)=>`<option value="${k}">Varianta ${k+1}</option>`).join("")+'<option value="r">Variantă generată aleatoriu</option>';
+ const varOpt=fid=>{const f=fmtById(fid),n=f.variante||EX.variante,et=f.eticheta||"Varianta";return Array.from({length:n},(_, k)=>`<option value="${k}">${esc(et)} ${k+1}</option>`).join("")+'<option value="r">Variantă generată aleatoriu</option>'};
+ const opt=varOpt(S.exFmt&&FORMATE.some(f=>f.id===S.exFmt)?S.exFmt:FORMATE[0].id);
  const fopt=FORMATE.length>1?`<label>Modelul <select id="exFmt">${FORMATE.map(f=>`<option value="${f.id}">${esc(f.nume)}</option>`).join("")}</select></label>`:"";
  const ist=S.exIst.slice().reverse();
  $("#ex").innerHTML=`<div class="grid" style="margin-bottom:18px">
@@ -400,8 +402,8 @@ function renderEx(){
  </div>
  <div class="box"><div class="row">${fopt}<label>Varianta <select id="exVar">${opt}</select></label><label>Timp <select id="exTimp"><option value="180">3 ore</option><option value="120">2 ore</option><option value="60">1 oră</option><option value="0">fără limită</option></select></label><button id="exStart">Începe examenul</button></div><p class="muted" id="exFmtD" style="margin:8px 0 0;font-size:14px"></p></div>
  ${ist.length?`<h2 style="margin-top:24px">Notele tale</h2><div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Varianta</th><th>Nota</th></tr></thead><tbody>${ist.map(x=>`<tr><td>${new Date(x.t).toLocaleString("ro-RO",{dateStyle:"short",timeStyle:"short"})}</td><td>${esc(x.v)}</td><td class="n"><b>${fmt2(x.nota)}</b></td></tr>`).join("")}</tbody></table></div>`:""}`;
- if($("#exFmt")){$("#exFmt").value=S.exFmt&&FORMATE.some(f=>f.id===S.exFmt)?S.exFmt:FORMATE[0].id;const d=()=>{const f=fmtById($("#exFmt").value);$("#exFmtD").innerHTML=f.descriere?esc(f.descriere):""};$("#exFmt").onchange=()=>{S.exFmt=$("#exFmt").value;save();d()};d()}
- $("#exStart").onclick=()=>{const v=$("#exVar").value,m=+$("#exTimp").value,f=fmtById($("#exFmt")?$("#exFmt").value:""),fn=FORMATE.length>1?" · "+f.nume:"";S.ex={v:(v==="r"?"Aleatorie":"Varianta "+(+v+1))+fn,f:f.id,pts:f.sloturi.map(x=>x.p),s:v==="r"?exAleatoriu(f.id):exVarianta(+v,f.id),a:{},mc:{},start:Date.now(),end:m?Date.now()+m*6e4:0,done:false,bif:{}};save();renderEx()};
+ if($("#exFmt")){$("#exFmt").value=S.exFmt&&FORMATE.some(f=>f.id===S.exFmt)?S.exFmt:FORMATE[0].id;const d=()=>{const f=fmtById($("#exFmt").value);$("#exFmtD").innerHTML=f.descriere?esc(f.descriere):""};$("#exFmt").onchange=()=>{S.exFmt=$("#exFmt").value;save();$("#exVar").innerHTML=varOpt(S.exFmt);d()};d()}
+ $("#exStart").onclick=()=>{const v=$("#exVar").value,m=+$("#exTimp").value,f=fmtById($("#exFmt")?$("#exFmt").value:""),fn=FORMATE.length>1?" · "+f.nume:"";S.ex={v:(v==="r"?"Aleatorie":(f.eticheta||"Varianta")+" "+(+v+1))+fn,f:f.id,pts:f.sloturi.map(x=>x.p),s:v==="r"?exAleatoriu(f.id):exVarianta(+v,f.id),a:{},mc:{},start:Date.now(),end:m?Date.now()+m*6e4:0,done:false,bif:{}};save();renderEx()};
 }
 const exTxt=t=>esc(t).replace(/\n/g,"<br>");
 function exEnunt(s){return `<div class="exQ" style="font-weight:600;margin:6px 0">${exTxt(s.q)}</div>`+(s.cun?`<p style="margin:10px 0 4px"><b>Cunoscând prevederile:</b></p><ul style="margin:0 0 8px">${s.cun.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"")+(s.c?`<p style="margin:10px 0 4px"><b>Răspundeți la următoarele cerințe:</b></p>`:"")}
@@ -428,7 +430,7 @@ function exCorectare(){
   const head=`<div class="box" style="margin-bottom:12px"><div class="row" style="justify-content:space-between"><span class="lbl">Subiectul nr. ${k+1} · ${esc(srcName(s.src))}${s.ref?", "+esc(s.ref):""}</span><b id="exp${k}">${fmt2(per[k])} / ${fmt2(P)}</b></div>${exEnunt(s)}${s.verif?'<div class="warnbox" style="font-size:14px">Cartea nu este în dosar: baremul este orientativ, verifică formulările în carte.</div>':""}`;
   if(s.mc){const sel=new Set((st.mc&&st.mc[k])||[]),ok=new Set(s.mc.ok);return head+`<div class="lbl">Barem – ${fmt2(s.mc.v||0)} p pentru fiecare variantă corectă; o variantă greșită anulează una corectă</div>`+s.mc.o.map((o,i)=>`<div style="padding:4px 0">${ok.has(i)?'<span class="tag t-ok">corectă</span>':'<span class="tag t-bad">greșită</span>'} ${sel.has(i)?"<b>☑ ":"☐ "}${String.fromCharCode(65+i)} – ${esc(o)}${sel.has(i)?"</b>":""}</div>`).join("")+"</div>"}
   const R=exRows(s),line=(r,j)=>`<label class="chk"><input type="checkbox" data-exb="${k}_${j}" ${st.bif[k+"_"+j]?"checked":""}><span>${esc(r.t)}${r.p!=null?` <span class="muted">(${fmt2(r.p)} p)</span>`:""}</span></label>`;
-  if(s.c)return head+s.c.map((c,ci)=>`<h4 style="margin:14px 0 4px">${esc(c.q)} <span class="muted">(${fmt2(c.p)} p)</span></h4><div class="ruled" style="white-space:pre-wrap;margin:6px 0">${esc(st.a[k+"_"+ci]||"(fără răspuns)")}</div><div class="lbl">Barem${c.n?` – oricare ${c.n} elemente`:""}</div>`+R.map((r,j)=>r.ci===ci?line(r,j):"").join("")).join("")+"</div>";
+  if(s.c)return head+s.c.map((c,ci)=>`<h4 style="margin:14px 0 4px">${esc(c.q)} <span class="muted">(${fmt2(c.p)} p)</span></h4><div class="ruled" style="white-space:pre-wrap;margin:6px 0">${esc(st.a[k+"_"+ci]||"(fără răspuns)")}</div><div class="lbl">Barem${c.n?` – oricare ${c.n} elemente`:""}</div>`+R.map((r,j)=>r.ci===ci?line(r,j):"").join("")).join("")+(s.capcane&&s.capcane.length?`<div class="lbl" style="margin-top:12px">Capcane – fapte legale sau justificate, care nu se punctează ca greșeli</div><ul style="margin:4px 0">${s.capcane.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"")+"</div>";
   const n=s.n||R.length,v=P/n;
   return head+`<div class="ruled" style="white-space:pre-wrap;margin:8px 0">${esc(st.a[k]||"(fără răspuns)")}</div><div class="lbl">Barem${R.some(r=>r.p!=null)?"":s.n&&s.n<R.length?` – oricare ${n} elemente, câte ${fmt2(v)} p`:` – câte ${fmt2(v)} p pe element`}</div>`+R.map(line).join("")+"</div>"}).join("")+`<div class="row"><button id="exSalv2">Salvează nota</button><button class="ghost" id="exRenunt">Renunță fără salvare</button></div>`;
  $("#exSalv").onclick=$("#exSalv2").onclick=()=>{const {tot}=exScor();S.exIst.push({t:Date.now(),v:st.v,nota:Math.round(tot*100)/100});exRetineGreseli(st);S.ex=null;save();renderEx();window.scrollTo(0,0)};
@@ -525,13 +527,17 @@ const PSI={
  bar:{t:"Atenție: barare",dur:90,d:"Un tabel de litere asemănătoare. Atinge toate literele-țintă, rând cu rând, de la stânga la dreapta. Contează și viteza, și greșelile."},
  sir:{t:"Șiruri de numere",dur:300,d:"10 șiruri. Găsește regula și alege numărul care urmează."},
  calc:{t:"Calcul mental",dur:120,d:"Cât mai multe operații corecte în 2 minute. Scrii rezultatul și apeși Enter."},
- rot:{t:"Rotirea figurilor",dur:240,d:"10 itemi. Alege figura care este modelul doar rotit, nu oglindit."}};
+ rot:{t:"Rotirea figurilor",dur:240,d:"10 itemi. Alege figura care este modelul doar rotit, nu oglindit.",grup:"fig"}};
+PSI.bar.grup="aten";PSI.sir.grup="num";PSI.calc.grup="num";Object.assign(PSI,window.PSIHO_TIPURI||{});
+const PSIGR=[["fig","Figuri și spațiu"],["aten","Atenție, viteză și memorie"],["num","Numeric"],["verb","Verbal"],["pers","Personalitate, autocunoaștere și situații (fără cronometru)"]];
+const psiGen=k=>!!(PSI[k]&&PSI[k].gen);
 let PX=null,PXt=null;
 const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const psiIst=k=>(S.psi&&S.psi[k])||[];
 function psiTimp(){if(!PX||!PX.end)return"";const r=Math.max(0,Math.ceil((PX.end-Date.now())/1000));return`${Math.floor(r/60)}:${String(r%60).padStart(2,"0")}`}
 function psiTick(){clearInterval(PXt);PXt=setInterval(()=>{if(!PX||location.hash!=="#psihologic"){clearInterval(PXt);return}
- const el=$("#psiT");if(el)el.textContent=psiTimp();if(PX.end&&Date.now()>=PX.end&&!PX.gata){psiGata()}},250)}
+ const el=$("#psiT");if(el)el.textContent=psiTimp();if(PX.faza==="mem"){const m=$("#psiMem");const r=Math.max(0,Math.ceil((PX.memEnd-Date.now())/1000));if(m)m.textContent=r;if(r<=0){psiMemGata()}return}if(PX.end&&Date.now()>=PX.end&&!PX.gata){psiGata()}},250)}
+function psiMemGata(){if(!PX||PX.faza!=="mem")return;PX.faza="";if(PX.cuTimp)PX.end=Date.now()+PSI[PX.k].dur*1000;renderPsi()}
 
 /* șiruri: regula se cunoaște, deci răspunsul e sigur */
 function genSir(){
@@ -568,7 +574,9 @@ function genCalc(){const t=ri(0,3);let a,b,q,r;
 
 function psiStart(k){
  const cuTimp=$("#psiCuTimp")?$("#psiCuTimp").checked:true;
- PX={k,start:Date.now(),end:cuTimp?Date.now()+PSI[k].dur*1000:0,gata:false};
+ if(PSI[k].chest||PSI[k].sit){PX={k,start:Date.now(),end:0,gata:false};if(PSI[k].sit&&window.PSIHO)PSIHO.resetSit();renderPsi();window.scrollTo(0,0);return}
+ PX={k,start:Date.now(),end:cuTimp&&PSI[k].dur?Date.now()+PSI[k].dur*1000:0,gata:false,cuTimp};
+ if(psiGen(k)){const t=PSI[k];PX.ctx=t.prep?t.prep():{};PX.it=t.adapt?[t.gen(PX.ctx,0,2)]:Array.from({length:t.n},(_,i)=>t.gen(PX.ctx,i));PX.r={};if(t.prep){PX.faza="mem";PX.end=0;PX.memEnd=Date.now()+PX.ctx.sec*1000}}
  if(k==="bar"){const L=["b","d","p","q"],tinta=L[ri(0,3)];PX.tinta=tinta;PX.cel=Array.from({length:120},()=>L[ri(0,3)]);PX.m={}}
  if(k==="sir")PX.it=Array.from({length:10},genSir),PX.r={};
  if(k==="rot")PX.it=Array.from({length:10},genRot),PX.r={};
@@ -580,6 +588,8 @@ function psiScor(){const k=PX.k;
  if(k==="bar"){const idx=Object.keys(PX.m).map(Number);const ult=idx.length?Math.max(...idx):-1;let c=0,e=0,o=0,tot=0;
   PX.cel.forEach((l,i)=>{if(i>ult)return;const t=l===PX.tinta;if(t)tot++;if(PX.m[i]){t?c++:e++}else if(t)o++});
   return{p:tot?Math.max(0,Math.round(100*(c-e)/tot)):0,txt:`${pl(c,"țintă găsită","ținte găsite")}, ${pl(o,"țintă omisă","ținte omise")}, ${pl(e,"literă bifată greșit","litere bifate greșit")}; ai parcurs ${ult+1} din 120 de litere.`}}
+ if(psiGen(k)&&PSI[k].adapt){let c=0,pt=0,mx=0;PX.it.forEach((x,i)=>{if(PX.r[i]===undefined)return;mx+=5;if(PX.r[i]===x.a){c++;pt+=x.niv}});const L=PX.it.filter((x,i)=>PX.r[i]!==undefined).slice(-5),med=L.length?(L.reduce((a,x)=>a+x.niv,0)/L.length).toFixed(1).replace(".",","):"–";return{p:mx?Math.round(100*pt/(PSI[k].n*5)):0,txt:`${pl(c,"răspuns corect","răspunsuri corecte")} din ${Object.keys(PX.r).length}${Object.keys(PX.r).length<PSI[k].n?` (testul are ${PSI[k].n} itemi)`:""}. Nivelul la care te-ai stabilizat (media ultimilor 5 itemi): ${med} din 5. Punctajul ține cont de dificultatea itemilor rezolvați.`}}
+ if(psiGen(k)){let c=0;PX.it.forEach((x,i)=>{if(PX.r[i]===x.a)c++});const n=PX.it.length;return{p:Math.round(100*c/n),txt:`${pl(c,"răspuns corect","răspunsuri corecte")} din ${n}${Object.keys(PX.r).length<n?` (${n-Object.keys(PX.r).length} fără răspuns)`:""}.`}}
  if(k==="sir"||k==="rot"){let c=0;PX.it.forEach((x,i)=>{if(PX.r[i]!==undefined&&(k==="sir"?x.o[PX.r[i]]===x.a:PX.r[i]===x.a))c++});return{p:c*10,txt:`${pl(c,"răspuns corect","răspunsuri corecte")} din 10.`}}
  if(k==="calc")return{p:PX.ok,txt:`${pl(PX.ok,"operație corectă","operații corecte")}, ${pl(PX.gr,"greșită","greșite")}.`}}
 
@@ -590,15 +600,22 @@ function renderPsi(){
  const el=$("#psi");if(!el)return;
  const alege=`<div class="row" style="margin-bottom:12px">${Object.entries(PSI).map(([k,v])=>`<button class="${PX&&PX.k===k?"":"ghost"}" data-psi="${k}">${v.t}</button>`).join("")}</div>
   <label class="chk" style="border:0;max-width:320px"><input type="checkbox" id="psiCuTimp" ${PX&&!PX.end?"":"checked"}> Cu cronometru</label>`;
- if(!PX){el.innerHTML=alege+`<div class="grid">${Object.entries(PSI).map(([k,v])=>{const h=psiIst(k);return`<div class="box"><h3>${v.t}</h3><p style="margin:0 0 8px">${v.d}</p><p class="muted" style="margin:0">Timp: ${v.dur>=120?v.dur/60+" minute":v.dur+" de secunde"}${h.length?` · ultimele: ${h.slice(-5).map(x=>x.p).join(", ")}`:""}</p></div>`}).join("")}</div>`;return}
+ if(!PX){el.innerHTML=`<label class="chk" style="border:0;max-width:320px"><input type="checkbox" id="psiCuTimp" checked> Cu cronometru (la testele de aptitudini)</label>`+PSIGR.map(([g,nume])=>{const L=Object.entries(PSI).filter(([k,v])=>(v.grup||"num")===g);if(!L.length)return"";return`<h2 style="margin-top:22px">${nume}</h2><div class="grid">${L.map(([k,v])=>{const h=psiIst(k);return`<div class="box"><h3>${esc(v.t)}</h3><p style="margin:0 0 8px">${esc(v.d)}</p><p class="muted" style="margin:0 0 8px">${v.dur?"Timp: "+(v.dur>=120?v.dur/60+" minute":v.dur+" de secunde")+(v.n?` · ${v.n} itemi`:""):"Fără cronometru"}${h.length?` · ultimele: ${h.slice(-5).map(x=>v.chest?x.p+(x.p===1?" semnal":" semnale"):x.p).join(", ")}`:""}</p><button data-psi="${k}">Începe</button></div>`}).join("")}</div>`}).join("");return}
+ if(PSI[PX.k].chest){PSIHO.renderChest(el,PSI[PX.k].chest);return}
+ if(PSI[PX.k].sit){PSIHO.renderSit(el);return}
  const k=PX.k,v=PSI[k];
  const bara=`<div class="box" style="position:sticky;top:var(--hh,64px);z-index:3;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px"><b>${v.t}</b>${PX.end&&!PX.gata?`<span>Timp rămas: <b id="psiT" style="font-variant-numeric:tabular-nums">${psiTimp()}</b></span>`:""}${PX.gata?"":`<button id="psiFin">Termină</button>`}</div>`;
  let corp="";
  if(PX.gata){const r=psiScor(),h=psiIst(k);
   corp=`<div class="ruled"><p style="margin:0 0 6px"><b>Rezultat: ${k==="calc"?pl(r.p,"operație corectă","operații corecte"):r.p+" din 100"}</b></p><p style="margin:0">${r.txt}</p>${h.length>1?`<p class="muted" style="margin:6px 0 0">Încercările tale: ${h.slice(-8).map(x=>x.p).join(" · ")}</p>`:""}</div>`;
+  if(psiGen(k))corp+=`<h3 style="margin-top:16px">Rezolvări</h3>`+PX.it.map((x,i)=>{const rr=PX.r[i],ok=rr===x.a;return`<div class="art"><p style="margin:0 0 4px"><b>${i+1}.</b> ${x.niv&&v.adapt?`<span class="tag">nivel ${x.niv}</span> `:""}${esc(x.q||"")} ${ok?'<span class="tag t-ok">corect</span>':rr===undefined?'<span class="tag t-warn">fără răspuns</span>':'<span class="tag t-bad">greșit</span>'}</p>${x.model&&!x.scurt?`<div style="color:var(--blue)">${x.model}</div>`:x.model?x.model:""}<div class="row" style="gap:6px;margin:6px 0">${x.o.map((o,j)=>`<span class="opt${j===x.a?" sel":""}" style="padding:4px 8px;${j===rr&&!ok?"outline:2px solid var(--red,#c0392b)":""}">${x.text?o:o}</span>`).join("")}</div><p class="muted" style="margin:2px 0 0">${esc(x.ex)}</p></div>`}).join("");
   if(k==="sir"||k==="rot")corp+=`<h3 style="margin-top:16px">Rezolvări</h3>`+PX.it.map((x,i)=>{const rr=PX.r[i],ok=rr!==undefined&&(k==="sir"?x.o[rr]===x.a:rr===x.a);
    return`<div class="art"><p style="margin:0"><b>${i+1}.</b> ${k==="sir"?`${esc(x.q)} → <b>${x.a}</b>`:"Figura corectă: varianta "+(x.a+1)} ${ok?'<span class="tag t-ok">corect</span>':rr===undefined?'<span class="tag t-warn">fără răspuns</span>':'<span class="tag t-bad">greșit</span>'}</p><p class="muted" style="margin:2px 0 0">${esc(x.ex)}</p></div>`}).join("");
   corp+=`<div class="row" style="margin-top:14px"><button data-psi="${k}">Încă o rundă</button><button class="ghost" id="psiInapoi">Înapoi la exerciții</button></div>`;
+ }else if(psiGen(k)&&PX.faza==="mem"){
+  corp=`<div class="box">${PX.ctx.html}<p>Timp de memorare: <b id="psiMem">${Math.max(0,Math.ceil((PX.memEnd-Date.now())/1000))}</b> s</p><button id="psiMemOk">Am memorat, treci la întrebări</button></div>`;
+ }else if(psiGen(k)){
+  corp=(v.adapt?`<p class="muted">Itemul ${PX.it.length} din ${v.n} · nivel ${PX.it[PX.it.length-1].niv} din 5</p>`:"")+PX.it.map((x,i)=>v.adapt&&i!==PX.it.length-1?"":`<div class="box" style="margin-bottom:10px"><p style="margin:0 0 8px"><b>${i+1}.</b> ${esc(x.q||"")}</p>${x.model?`<div style="color:var(--blue);margin-bottom:8px;overflow-x:auto">${x.model}</div>`:""}<div class="row" style="gap:6px">${x.o.map((o,j)=>`<button class="opt${PX.r[i]===j?" sel":""}" data-pr="${i}:${j}" aria-pressed="${PX.r[i]===j}" style="padding:6px 10px;${x.text?"text-align:left;flex:1 1 220px":"color:var(--blue)"}">${x.text?"":`<span class="muted" style="font-size:13px;display:block">${j+1}</span>`}${o}</button>`).join("")}</div></div>`).join("");
  }else if(k==="bar"){
   corp=`<p>Atinge toate literele <b style="font-size:22px">${PX.tinta}</b>. A doua atingere anulează bifa.</p><div class="psiGrid" role="group" aria-label="Tabel de litere">${PX.cel.map((l,i)=>`<button class="pc${PX.m[i]?" on":""}" data-pc="${i}" aria-pressed="${PX.m[i]?"true":"false"}">${l}</button>`).join("")}</div>`;
  }else if(k==="sir"||k==="rot"){
@@ -608,15 +625,17 @@ function renderPsi(){
   corp=`<div class="box" style="text-align:center"><p class="big" style="font-size:44px;margin:6px 0">${PX.cur.q} = ?</p><input id="psiIn" type="text" inputmode="numeric" autocomplete="off" aria-label="Rezultat" style="max-width:180px;text-align:center;font-size:24px;min-height:52px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">
    <p class="muted" style="margin:8px 0 0">Corecte: <b>${PX.ok}</b> · greșite: ${PX.gr}${PX.log.length?` · ultima: ${esc(PX.log[PX.log.length-1])}`:""}</p></div>`;
  }
- el.innerHTML=(PX.gata?alege:"")+bara+corp;
+ el.innerHTML=bara+corp;
  const inp=$("#psiIn");if(inp){inp.focus();inp.onkeydown=e=>{if(e.key!=="Enter"||inp.value.trim()==="")return;const ok=+inp.value.trim()===PX.cur.r;ok?PX.ok++:PX.gr++;PX.log.push(`${PX.cur.q} = ${PX.cur.r}${ok?" ✓":" (tu: "+inp.value.trim()+")"}`);PX.cur=genCalc();renderPsi()}}
 }
 document.addEventListener("click",e=>{
  const b=e.target.closest("[data-psi]");if(b){psiStart(b.dataset.psi);return}
  if(e.target.closest("#psiFin")){psiGata();return}
- if(e.target.closest("#psiInapoi")){PX=null;renderPsi();return}
+ if(e.target.closest("#psiInapoi")){PX=null;renderPsi();window.scrollTo(0,0);return}
+ if(e.target.closest("#psiMemOk")){psiMemGata();return}
  const c=e.target.closest("[data-pc]");if(c&&PX&&!PX.gata){const i=+c.dataset.pc;PX.m[i]?delete PX.m[i]:PX.m[i]=1;c.classList.toggle("on",!!PX.m[i]);c.setAttribute("aria-pressed",PX.m[i]?"true":"false");return}
- const r=e.target.closest("[data-pr]");if(r&&PX&&!PX.gata){const[i,j]=r.dataset.pr.split(":").map(Number);PX.r[i]=j;r.parentElement.querySelectorAll("[data-pr]").forEach(x=>{const on=x===r;x.classList.toggle("sel",on);x.setAttribute("aria-pressed",on)});}
+ const r=e.target.closest("[data-pr]");if(r&&PX&&!PX.gata&&PSI[PX.k].adapt){const[i,j]=r.dataset.pr.split(":").map(Number);if(i!==PX.it.length-1||PX.r[i]!==undefined)return;PX.r[i]=j;const x=PX.it[i],t=PSI[PX.k];if(PX.it.length>=t.n){psiGata();return}const nv=Math.max(1,Math.min(5,x.niv+(j===x.a?1:-1)));PX.it.push(t.gen(PX.ctx,PX.it.length,nv));renderPsi();window.scrollTo(0,0);return}
+ if(r&&PX&&!PX.gata){const[i,j]=r.dataset.pr.split(":").map(Number);PX.r[i]=j;r.parentElement.querySelectorAll("[data-pr]").forEach(x=>{const on=x===r;x.classList.toggle("sel",on);x.setAttribute("aria-pressed",on)});}
 });
 
 /* ---------- spețe ---------- */
