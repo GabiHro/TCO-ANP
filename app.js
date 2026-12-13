@@ -442,20 +442,29 @@ document.addEventListener("change",e=>{const t=e.target;if(t.dataset.exb!==undef
 
 /* ---------- subiecte oficiale (date la concursurile ANP, cu baremul din legea de azi) ---------- */
 const OFA=(window.OFICIALE||[]).filter(o=>{const d=docById(o.doc);return d&&d.b.some(b=>b.t==="a"&&b.n===o.art)});
+const OFT=(window.OFICIALE_TEXT||[]).filter(o=>o.tip==="speta"||["prof","evid"].includes((window.POST||{}).id));
 const ofArt=o=>docById(o.doc).b.find(b=>b.t==="a"&&b.n===o.art);
+const ofGet=k=>OFA.find(x=>x.k===k)||OFT.find(x=>x.k===k);
 function ofRows(o){
+ if(o.tip)return o.barem.map(b=>b.t);
  const lit=litItems({doc:o.doc,art:o.art,alin:o.alin});
  if(lit.length>=2)return lit;
  const P=ofArt(o).p.filter(p=>!p.startsWith("§"));
  if(o.alin){const i=P.findIndex(p=>p.startsWith("("+o.alin+")"));if(i>=0){const r=[P[i]];for(let k=i+1;k<P.length&&!/^\(\d/.test(P[k]);k++)r.push(P[k]);return r}}
  return P}
 const ofN=o=>{const R=ofRows(o);return o.nr&&o.nr<R.length?o.nr:R.length};
-const ofP=o=>o.p||1;
-function ofScor(o,st){const R=ofRows(o),n=ofN(o),c=R.filter((r,j)=>st.bif&&st.bif[j]).length;return Math.min(n,c)*ofP(o)/n}
+const ofP=o=>o.p||(o.tip&&o.barem.some(b=>b.p)?Math.round(o.barem.reduce((t,b)=>t+(b.p||0),0)*100)/100:1);
+const ofPtsT=o=>o.barem.some(b=>b.p!=null);
+function ofScor(o,st){const R=ofRows(o);if(!R.length)return 0;
+ if(o.tip&&ofPtsT(o))return Math.min(ofP(o),o.barem.reduce((t,b,j)=>t+(st.bif&&st.bif[j]?(b.p||0):0),0));
+ const n=ofN(o),c=R.filter((r,j)=>st.bif&&st.bif[j]).length;return Math.min(n,c)*ofP(o)/n}
 const ofOrd=(a,b)=>{const da=LEGI.docs.findIndex(d=>d.id===a.doc),db=LEGI.docs.findIndex(d=>d.id===b.doc);if(da!==db)return da-db;const x=parseInt(a.art),y=parseInt(b.art);return x!==y?x-y:a.art.localeCompare(b.art)};
 let ofLim=20,ofDesch=null;
+function ofTabs(cat){const n={lege:OFA.length,speta:OFT.filter(o=>o.tip==="speta").length,pedagogie:OFT.filter(o=>o.tip==="pedagogie").length};
+ return `<div class="row" style="gap:8px;margin-bottom:14px;flex-wrap:wrap">${[["lege","Din lege"],["speta","Spețe"],["pedagogie","Pedagogie"]].filter(([k])=>n[k]).map(([k,t])=>`<button class="${cat===k?"":"ghost"}" data-ofcat="${k}">${t} (${n[k]})</button>`).join("")}</div>`}
 function renderOf(){
  const bx=$("#of");if(!bx)return;S.of=S.of||{};
+ S.ofCat=S.ofCat||"lege";if(S.ofCat!=="lege")return renderOfT();
  if(!OFA.length){bx.innerHTML='<div class="box">Nu am găsit subiecte oficiale pentru bibliografia acestui post.</div>';return}
  const f=S.ofF||{doc:"",st:"",ord:"frecv",q:""};S.ofF=f;
  const docs=[...new Set(OFA.map(o=>o.doc))].sort((a,b)=>LEGI.docs.findIndex(d=>d.id===a)-LEGI.docs.findIndex(d=>d.id===b));
@@ -464,7 +473,7 @@ function renderOf(){
  if(f.st==="nu")L=L.filter(o=>!(S.of[o.k]&&S.of[o.k].gata));
  if(f.st==="slab")L=L.filter(o=>S.of[o.k]&&S.of[o.k].gata&&ofScor(o,S.of[o.k])/ofP(o)<0.75);
  L=L.slice().sort(f.ord==="lege"?ofOrd:(a,b)=>b.n-a.n||ofOrd(a,b));
- bx.innerHTML=`<div class="grid" style="margin-bottom:16px">
+ bx.innerHTML=`${ofTabs("lege")}<div class="grid" style="margin-bottom:16px">
   <div class="box"><h3>Ce sunt</h3><p style="margin:0 0 6px">Subiecte date efectiv de ANP la concursuri (modelele cu barem publicate pe anp.gov.ro), alese doar pe cele a căror materie e în bibliografia ta. Lângă fiecare vezi de câte ori a fost dat.</p><p class="muted" style="margin:0;font-size:14px">Cerința e cea oficială. Baremul e luat din textul de azi al legii, din dosarul tău. Unde subiectul cita o lege abrogată (de exemplu Legea 293/2004, înlocuită de Legea 145/2019), cerința e actualizată și vezi formularea originală.</p></div>
   <div class="box"><h3>Progresul tău</h3><p style="margin:0"><b class="big" style="font-size:30px">${rez.length}</b> / ${OFA.length} subiecte rezolvate</p><p class="muted" style="margin:6px 0 0">${rez.length?`Media: ${Math.round(med*100)}% din punctaj`:"Încă niciun subiect rezolvat."}</p></div></div>
  <div class="box" style="margin-bottom:14px"><div class="row" style="gap:10px;flex-wrap:wrap">
@@ -483,22 +492,48 @@ function renderOf(){
  $("#ofRnd").onclick=()=>{const P=L.filter(o=>!(S.of[o.k]&&S.of[o.k].gata));const A=P.length?P:L;if(!A.length)return;const o=A[Math.floor(Math.random()*A.length)];ofDesch=o.k;
   const i=L.indexOf(o);if(i>=ofLim)ofLim=i+1;renderOf();const el=document.getElementById("of-"+o.k.replace(/\W/g,"_"));if(el)el.scrollIntoView({block:"start"})};
 }
+const VECHI=/293\/2004|275\/2006|1897\/2006|2199\/C?\/?2011|433\/C?\/?2010/;
+function renderOfT(){
+ const bx=$("#of"),cat=S.ofCat,f=S.ofTF=S.ofTF||{st:"",q:""};
+ const T=OFT.filter(o=>o.tip===cat),rez=T.filter(o=>S.of[o.k]&&S.of[o.k].gata);
+ let L=T.filter(o=>!f.q||norm(o.enunt+" "+o.post).includes(norm(f.q)));
+ if(f.st==="nu")L=L.filter(o=>!(S.of[o.k]&&S.of[o.k].gata));
+ bx.innerHTML=ofTabs(cat)+`<div class="grid" style="margin-bottom:16px"><div class="box"><h3>${cat==="speta"?"Spețe":"Pedagogie"} din modelele ANP</h3><p style="margin:0 0 6px">${cat==="speta"?"Spețele date la concursurile ANP":"Subiectele de pedagogie date la concursurile ANP"}, transcrise exact cum sunt în modelele publicate pe anp.gov.ro: enunțul și baremul oficial, neschimbate.</p><p class="muted" style="margin:0;font-size:14px">Unele sunt din anii în care erau în vigoare acte abrogate între timp (Legea 293/2004, OMJ 2199/C/2011). Le-am lăsat așa, dar sunt marcate, ca să știi că baremul poate să nu mai corespundă legii de azi.</p></div>
+ <div class="box"><h3>Progresul tău</h3><p style="margin:0"><b class="big" style="font-size:30px">${rez.length}</b> / ${T.length} rezolvate</p></div></div>
+ <div class="box" style="margin-bottom:14px"><div class="row" style="gap:10px;flex-wrap:wrap"><label>Arată <select id="ofTSt"><option value="">toate</option><option value="nu" ${f.st==="nu"?"selected":""}>nerezolvate</option></select></label><input id="ofTQ" type="search" placeholder="Caută în enunțuri" value="${esc(f.q)}" style="flex:1;min-width:160px"><button class="ghost" id="ofTRnd">Un subiect la întâmplare</button></div><p class="muted" style="margin:8px 0 0;font-size:14px">${L.length} subiecte</p></div>
+ <div id="ofList">${L.slice(0,ofLim).map(ofCard).join("")}</div>${L.length>ofLim?`<button class="ghost" id="ofMai">Arată încă ${Math.min(20,L.length-ofLim)}</button>`:""}`;
+ $("#ofTSt").onchange=e=>{f.st=e.target.value;ofLim=20;save();renderOf()};$("#ofTQ").onchange=e=>{f.q=e.target.value.trim();ofLim=20;save();renderOf()};
+ if($("#ofMai"))$("#ofMai").onclick=()=>{ofLim+=20;renderOf()};
+ $("#ofTRnd").onclick=()=>{const P=L.filter(o=>!(S.of[o.k]&&S.of[o.k].gata));const A=P.length?P:L;if(!A.length)return;const o=A[Math.floor(Math.random()*A.length)];ofDesch=o.k;const i=L.indexOf(o);if(i>=ofLim)ofLim=i+1;renderOf();const el=document.getElementById("of-"+o.k.replace(/\W/g,"_"));if(el)el.scrollIntoView({block:"start"})};
+}
 function ofCard(o){
  const st=S.of[o.k]||{},id=o.k.replace(/\W/g,"_"),open=ofDesch===o.k,R=ofRows(o),n=ofN(o),v=ofP(o)/n;
  const sc=st.gata?ofScor(o,st):null;
- let h=`<div class="box" id="of-${id}" style="margin-bottom:12px"><div class="row" style="justify-content:space-between;gap:8px"><span class="lbl">${esc(numeDoc(o.doc))}, art. ${supN(o.art)}${o.alin?` alin. (${esc(o.alin)})`:""} · dat în ${o.n} ${o.n===1?"concurs":"concursuri"} · ${fmt2(ofP(o))} ${ofP(o)===1?"punct":"puncte"}</span>${st.gata?`<span class="tag ${sc/ofP(o)>=0.75?"t-ok":"t-warn"}">${fmt2(sc)} / ${fmt2(ofP(o))}</span>`:""}</div>
+ let h;
+ if(o.tip){const vechi=(o.acte||[]).filter(x=>VECHI.test(x.replace(/\s/g,"")));
+  h=`<div class="box" id="of-${id}" style="margin-bottom:12px"><div class="row" style="justify-content:space-between;gap:8px"><span class="lbl">${o.tip==="speta"?"Speță":"Pedagogie"} · ${esc(o.post)} · subiectul ${o.nr} · ${o.p?fmt2(ofP(o))+" "+(ofP(o)===1?"punct":"puncte"):"punctaj nespecificat"}</span>${st.gata&&R.length?`<span class="tag ${sc/ofP(o)>=0.75?"t-ok":"t-warn"}">${fmt2(sc)} / ${fmt2(ofP(o))}</span>`:st.gata?'<span class="tag t-ok">rezolvat</span>':""}</div>
+  ${vechi.length?`<div class="warnbox" style="font-size:14px;margin:6px 0">Citează ${esc(vechi.join(", "))}, abrogat(e) între timp. Baremul e cel oficial de atunci.</div>`:""}
+  <div class="exQ" style="font-weight:600;margin:6px 0;white-space:pre-wrap">${esc(o.enunt)}</div><p class="muted" style="font-size:13px;margin:0 0 6px">Model ANP: ${esc(o.m)}</p>`}
+ else h=`<div class="box" id="of-${id}" style="margin-bottom:12px"><div class="row" style="justify-content:space-between;gap:8px"><span class="lbl">${esc(numeDoc(o.doc))}, art. ${supN(o.art)}${o.alin?` alin. (${esc(o.alin)})`:""} · dat în ${o.n} ${o.n===1?"concurs":"concursuri"} · ${fmt2(ofP(o))} ${ofP(o)===1?"punct":"puncte"}</span>${st.gata?`<span class="tag ${sc/ofP(o)>=0.75?"t-ok":"t-warn"}">${fmt2(sc)} / ${fmt2(ofP(o))}</span>`:""}</div>
  <div class="exQ" style="font-weight:600;margin:6px 0">${esc(o.q)}</div>`;
  if(o.qo)h+=`<details style="margin:4px 0 8px"><summary class="muted" style="font-size:14px">Formularea originală${o.old?` (cita ${esc(o.old)})`:""}</summary><p class="muted" style="font-size:14px;margin:6px 0 0">${esc(o.qo)}</p></details>`;
  if(!open)return h+`<button data-ofopen="${esc(o.k)}">${st.gata?"Rezolvă din nou":"Rezolvă"}</button></div>`;
  h+=`<textarea data-ofa="${esc(o.k)}" rows="6" style="width:100%;margin:6px 0" placeholder="Scrie răspunsul aici, ca la proba scrisă" ${st.bar?"readonly":""}>${esc(st.a||"")}</textarea>`;
  if(!st.bar)return h+`<div class="row"><button data-ofbar="${esc(o.k)}">Vezi baremul</button><button class="ghost" data-ofinch="${esc(o.k)}">Închide</button></div></div>`;
+ if(o.tip){
+  if(!R.length)return h+`<div class="warnbox" style="font-size:14px">Modelul publicat nu are barem pentru acest subiect. Compară răspunsul cu legea și cu bibliografia.</div><div class="row"><button data-ofsalv="${esc(o.k)}">Marchează rezolvat</button><button class="ghost" data-ofreia="${esc(o.k)}">Reia de la zero</button></div></div>`;
+  const pt=ofPtsT(o);
+  return h+`<div class="lbl" style="margin-top:8px">Barem oficial ${pt?"":`– câte ${fmt2(ofP(o)/R.length)} p pe element`} <span id="ofs-${id}" style="float:right">${fmt2(ofScor(o,st))} / ${fmt2(ofP(o))}</span></div>${o.baremNota?`<p class="muted" style="font-size:14px;margin:4px 0;white-space:pre-wrap">${esc(o.baremNota)}</p>`:""}<p class="muted" style="font-size:14px;margin:4px 0">Bifează elementele pe care le-ai atins în răspuns.</p>`+
+  o.barem.map((b,j)=>`<label class="chk"><input type="checkbox" data-ofb="${esc(o.k)}|${j}" ${st.bif&&st.bif[j]?"checked":""}><span style="white-space:pre-wrap">${esc(b.t)}${b.p!=null?` <span class="muted">(${fmt2(b.p)} p)</span>`:""}</span></label>`).join("")+
+  `<div class="row" style="margin-top:8px"><button data-ofsalv="${esc(o.k)}">Salvează punctajul</button><button class="ghost" data-ofreia="${esc(o.k)}">Reia de la zero</button></div></div>`}
  h+=`<div class="lbl" style="margin-top:8px">Barem – ${n<R.length?`oricare ${n} elemente, câte ${fmt2(v)} p`:`câte ${fmt2(v)} p pe element`} <span id="ofs-${id}" style="float:right">${fmt2(ofScor(o,st))} / ${fmt2(ofP(o))}</span></div>
  <p class="muted" style="font-size:14px;margin:4px 0">Aplicația a bifat ce a recunoscut în răspuns. Corectează bifele ca un corector.</p>`+
  R.map((r,j)=>`<label class="chk"><input type="checkbox" data-ofb="${esc(o.k)}|${j}" ${st.bif&&st.bif[j]?"checked":""}><span>${esc(r)}</span></label>`).join("")+
  `<p style="margin:8px 0"><a href="#citeste" data-goto="${esc(o.doc)}|${esc(o.art)}">Deschide articolul în lege</a></p><div class="row"><button data-ofsalv="${esc(o.k)}">Salvează punctajul</button><button class="ghost" data-ofreia="${esc(o.k)}">Reia de la zero</button></div></div>`;
  return h}
+document.addEventListener("click",e=>{const c=e.target.closest("[data-ofcat]");if(c){S.ofCat=c.dataset.ofcat;ofLim=20;ofDesch=null;save();renderOf();return}});
 document.addEventListener("click",e=>{const t=e.target.closest("[data-ofopen],[data-ofbar],[data-ofinch],[data-ofsalv],[data-ofreia]");if(!t)return;S.of=S.of||{};
- const k=t.dataset.ofopen||t.dataset.ofbar||t.dataset.ofinch||t.dataset.ofsalv||t.dataset.ofreia,o=OFA.find(x=>x.k===k);if(!o)return;
+ const k=t.dataset.ofopen||t.dataset.ofbar||t.dataset.ofinch||t.dataset.ofsalv||t.dataset.ofreia,o=ofGet(k);if(!o)return;
  const st=S.of[k]=S.of[k]||{};
  if(t.dataset.ofopen){ofDesch=k;if(st.gata){st.a="";st.bar=false;st.bif={};st.gata=false}}
  if(t.dataset.ofinch)ofDesch=null;
@@ -507,7 +542,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-ofopen],[d
  if(t.dataset.ofreia){st.a="";st.bar=false;st.bif={};st.gata=false}
  save();renderOf();const el=document.getElementById("of-"+k.replace(/\W/g,"_"));if(el)el.scrollIntoView({block:"nearest"})});
 document.addEventListener("input",e=>{const t=e.target;if(t.dataset.ofa!==undefined){S.of=S.of||{};(S.of[t.dataset.ofa]=S.of[t.dataset.ofa]||{}).a=t.value;save()}});
-document.addEventListener("change",e=>{const t=e.target;if(t.dataset.ofb===undefined)return;const [k,j]=t.dataset.ofb.split("|"),o=OFA.find(x=>x.k===k),st=S.of[k];if(!o||!st)return;st.bif=st.bif||{};st.bif[j]=t.checked;save();
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset.ofb===undefined)return;const [k,j]=t.dataset.ofb.split("|"),o=ofGet(k),st=S.of[k];if(!o||!st)return;st.bif=st.bif||{};st.bif[j]=t.checked;save();
  const s=$("#ofs-"+k.replace(/\W/g,"_"));if(s)s.textContent=fmt2(ofScor(o,st))+" / "+fmt2(ofP(o))});
 
 /* ---------- greșeli din examen -> flashcarduri ---------- */
