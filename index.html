@@ -121,7 +121,7 @@ textarea{min-height:90px}
  <a href="pct.html" data-post="pct"><span>Ofițer PCT<small>prevenirea criminalității și terorismului</small></span></a>
  <a href="evid.html" data-post="evid"><span>Profesor – evidență<small>evidență deținuți · anunț 49192/2026</small></span></a>
 </div><nav id="nav">
- <a href="#acasa">Acasă</a><a href="#stiai">Știai că?</a><a href="#plan">Plan de studiu</a><a href="#concurs">Concursul</a><a href="#psihologic">Testare psihologică</a><a href="#citeste">Citește</a><a href="#carduri">Flashcarduri</a><a href="#grile">Grile</a><a href="#spete">Spețe</a><a href="#examen">Examen final</a><a href="#calculator">Proba calculator</a><a href="#interviu">Interviu</a>
+ <a href="#acasa">Acasă</a><a href="#stiai">Știai că?</a><a href="#plan">Plan de studiu</a><a href="#concurs">Concursul</a><a href="#psihologic">Testare psihologică</a><a href="#citeste">Citește</a><a href="#carduri">Flashcarduri</a><a href="#grile">Grile</a><a href="#spete">Spețe</a><a href="#examen">Examen final</a><a href="#oficiale">Subiecte oficiale</a><a href="#calculator">Proba calculator</a><a href="#interviu">Interviu</a>
 </nav></div></header>
 <main class="wrap">
 
@@ -287,6 +287,12 @@ textarea{min-height:90px}
  <div id="ex"></div>
 </section>
 
+<section data-v="oficiale">
+ <h1>Subiecte oficiale</h1>
+ <p class="lede">Subiectele date la concursurile ANP din materia postului tău, cu baremul din legea în vigoare. Rezolvi câte unul, te corectezi după barem și urmărești ce ai lucrat.</p>
+ <div id="of"></div>
+</section>
+
 <section data-v="calculator">
  <h1>Proba practică la calculator – nivel I</h1>
  <p class="lede">Anexa 4: 10 subiecte, câte 10 puncte; ești admis de la 70 de puncte. Un subiect are cel mult 5 elemente din tematică. Lucrezi efectiv pe calculator; rezultatul se verifică pe ecran, pe fișierele salvate sau pe foile tipărite. În fișierele Word, Excel și PowerPoint diacriticele sunt obligatorii.</p>
@@ -323,6 +329,7 @@ document.addEventListener("click",e=>{const a=e.target.closest(".posturi a[data-
 <script src="date/psiho-banca-personalitate.js"></script>
 <script src="date/psiho-banca-situatii.js"></script>
 <script src="date/psiho-banca-frustrare.js"></script>
+<script src="date/subiecte-oficiale.js"></script>
 <script src="psiho.js"></script>
 <script src="app.js"></script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
