@@ -574,6 +574,7 @@ function genCalc(){const t=ri(0,3);let a,b,q,r;
 
 function psiStart(k){
  const cuTimp=$("#psiCuTimp")?$("#psiCuTimp").checked:true;
+ if(PSI[k].render){PX={k,start:Date.now(),end:0,gata:false};renderPsi();window.scrollTo(0,0);return}
  if(PSI[k].chest||PSI[k].sit){PX={k,start:Date.now(),end:0,gata:false};if(PSI[k].sit&&window.PSIHO)PSIHO.resetSit();renderPsi();window.scrollTo(0,0);return}
  PX={k,start:Date.now(),end:cuTimp&&PSI[k].dur?Date.now()+PSI[k].dur*1000:0,gata:false,cuTimp};
  if(psiGen(k)){const t=PSI[k];PX.ctx=t.prep?t.prep():{};PX.it=t.adapt?[t.gen(PX.ctx,0,2)]:Array.from({length:t.n},(_,i)=>t.gen(PX.ctx,i));PX.r={};if(t.prep){PX.faza="mem";PX.end=0;PX.memEnd=Date.now()+PX.ctx.sec*1000}}
@@ -601,6 +602,7 @@ function renderPsi(){
  const alege=`<div class="row" style="margin-bottom:12px">${Object.entries(PSI).map(([k,v])=>`<button class="${PX&&PX.k===k?"":"ghost"}" data-psi="${k}">${v.t}</button>`).join("")}</div>
   <label class="chk" style="border:0;max-width:320px"><input type="checkbox" id="psiCuTimp" ${PX&&!PX.end?"":"checked"}> Cu cronometru</label>`;
  if(!PX){el.innerHTML=`<label class="chk" style="border:0;max-width:320px"><input type="checkbox" id="psiCuTimp" checked> Cu cronometru (la testele de aptitudini)</label>`+PSIGR.map(([g,nume])=>{const L=Object.entries(PSI).filter(([k,v])=>(v.grup||"num")===g);if(!L.length)return"";return`<h2 style="margin-top:22px">${nume}</h2><div class="grid">${L.map(([k,v])=>{const h=psiIst(k);return`<div class="box"><h3>${esc(v.t)}</h3><p style="margin:0 0 8px">${esc(v.d)}</p><p class="muted" style="margin:0 0 8px">${v.dur?"Timp: "+(v.dur>=120?v.dur/60+" minute":v.dur+" de secunde")+(v.n?` · ${v.n} itemi`:""):"Fără cronometru"}${h.length?` · ultimele: ${h.slice(-5).map(x=>v.chest?x.p+(x.p===1?" semnal":" semnale"):x.p).join(", ")}`:""}</p><button data-psi="${k}">Începe</button></div>`}).join("")}</div>`}).join("");return}
+ if(PSI[PX.k].render){PSI[PX.k].render(el);return}
  if(PSI[PX.k].chest){PSIHO.renderChest(el,PSI[PX.k].chest);return}
  if(PSI[PX.k].sit){PSIHO.renderSit(el);return}
  const k=PX.k,v=PSI[k];

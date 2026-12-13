@@ -44,8 +44,8 @@ function celula(a, x0, y0, z) {
   const n = a.n, P = n === 1 ? [[.5, .5]] : n === 2 ? [[.3, .3], [.7, .7]] : [[.5, .27], [.27, .72], [.73, .72]], r = n === 1 ? z * .3 : z * .19;
   return P.map(([px, py]) => forma(a.f, x0 + px * z, y0 + py * z, r, a.u)).join("");
 }
-const genMatrice = sigur(() => {
-  const fs = SH(FORME).slice(0, 3), us = SH(UMP), regF = R(0, 1), regN = R(0, 2), regU = R(0, 1);
+const genMatrice = sigur((ctx, i, niv) => { // niv 1–5: câte reguli „latine” (mai greu de văzut) intră în joc
+  const fs = SH(FORME).slice(0, 3), us = SH(UMP), regF = niv ? +(niv >= 3) : R(0, 1), regN = niv ? (niv >= 5 ? 2 : +(niv >= 2)) : R(0, 2), regU = niv ? +(niv >= 4) : R(0, 1);
   const at = (r, c) => ({ f: regF ? fs[(r + c) % 3] : fs[r], n: regN === 0 ? c + 1 : regN === 1 ? (r + c) % 3 + 1 : (r + 2 * c) % 3 + 1, u: regU ? us[(r + 2 * c) % 3] : us[c] });
   const corect = at(2, 2), cand = [];
   for (const f of FORME) cand.push({ ...corect, f });
@@ -59,7 +59,7 @@ const genMatrice = sigur(() => {
   const reg = [regF ? "forma se schimbă pe diagonală (fiecare formă apare o dată pe rând și o dată pe coloană)" : "forma e aceeași pe fiecare rând",
     regN === 0 ? "numărul de figuri crește pe coloane: 1, 2, 3" : "numărul de figuri (1, 2, 3) apare o dată pe fiecare rând și coloană",
     regU ? "umplerea (plin, gol, cu punct) apare o dată pe fiecare rând și coloană" : "umplerea depinde de coloană"];
-  return { q: "Ce figură completează matricea?", model: svg(3 * z, 3 * z, g, "matrice 3×3", 190), o: v.o.map((a, i) => svg(z, z, celula(a, 0, 0, z), "varianta " + (i + 1), 64)), a: v.a, ex: "Regula: " + reg.join("; ") + "." };
+  return { q: "Ce figură completează matricea?", niv, model: svg(3 * z, 3 * z, g, "matrice 3×3", 190), o: v.o.map((a, i) => svg(z, z, celula(a, 0, 0, z), "varianta " + (i + 1), 64)), a: v.a, ex: "Regula: " + reg.join("; ") + "." };
 });
 
 /* ---------- 2. Șirul de figuri ---------- */
@@ -124,16 +124,17 @@ function vedere(h, t) { // grilă 3×3 [rând de sus → jos][coloană stânga �
   return g;
 }
 const grilaSvg = (g, lbl) => { const z = 18; let s = ""; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) s += `<rect x="${c * z + 1}" y="${r * z + 1}" width="${z}" height="${z}" fill="${g[r][c] ? "currentColor" : "none"}" stroke="currentColor" stroke-opacity="${g[r][c] ? 1 : .2}"/>`; return svg(3 * z + 2, 3 * z + 2, s, lbl, 64) };
-const genVedere = sigur(() => {
-  const h = hartaCub(); if (!h) return null; const t = PK(["fata", "dreapta", "spate", "sus", "fata", "spate"]);
+const genVedere = sigur((ctx, i, niv) => { // niv: față → dreapta → sus → spate → stânga
+  const h = hartaCub(); if (!h) return null; const t = niv ? ["fata", "dreapta", "sus", "spate", "stanga"][niv - 1] : PK(["fata", "dreapta", "spate", "sus", "fata", "spate"]);
   const corect = vedere(h, t), cand = Object.keys(VED).filter(k => k !== t).map(k => vedere(h, k));
   for (let i = 0; i < 6; i++) { const g = corect.map(r => r.slice()), c = R(0, 2); if (t === "sus") { const r = R(0, 2); g[r][c] ^= 1 } else { let H = g.filter(r => r[c]).length; H = Math.max(0, Math.min(3, H + PK([-1, 1]))); for (let r = 0; r < 3; r++) g[2 - r][c] = r < H ? 1 : 0 } cand.push(g) }
   const v = variante(corect, cand.filter(c => !eq(c, corect) && c.flat().some(Boolean)), 4); if (!v) return null;
   const sfat = { fata: "Privești dinspre săgeata FAȚĂ: pentru fiecare coloană din stânga spre dreapta contează cel mai înalt stâlp din rândul acela, indiferent cât de în spate e.", spate: "Din spate, imaginea din față se vede în oglindă: coloana din dreapta trece în stânga.", dreapta: "Privești dinspre săgeata DREAPTA: contează cel mai înalt stâlp de pe fiecare rând, iar rândul din față ajunge în stânga imaginii.", sus: "De sus vezi doar ce locuri sunt ocupate, cu fața construcției jos." }[t];
   return { q: `Cum arată construcția văzută ${VED[t]}?`, model: desenCub(h), o: v.o.map((g, i) => grilaSvg(g, "varianta " + (i + 1))), a: v.a, ex: sfat };
 });
-const genCuburi = sigur(() => {
+const genCuburi = sigur((ctx, i, niv) => { // niv: construcții tot mai mari, cu mai multe cuburi ascunse
   const h = hartaCub(); if (!h) return null; const tot = h.flat().reduce((a, b) => a + b, 0);
+  if (niv && !(tot >= [0, 6, 9, 11, 13, 15][niv] && tot <= [0, 8, 10, 12, 14, 99][niv])) return null;
   const vizibile = (() => { let n = 0; for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) for (let k = 0; k < h[x][y]; k++) { const vede = (fx, fy, fz) => { const X = x + fx, Y = y + fy, Z = k + fz; return !(X <= 2 && Y <= 2 && h[X] && h[X][Y] > Z) }; if (vede(0, 0, 1) && (k + 1 >= h[x][y]) || vede(1, 0, 0) || vede(0, 1, 0)) n++ } return n })();
   const v = variante(tot, [tot - 1, tot + 1, tot - 2, tot + 2, vizibile, tot + 3].filter(x => x > 0 && x !== tot), 4); if (!v) return null;
   return { q: "Câte cuburi are construcția? (Fiecare cub se sprijină pe cel de sub el; numără și cuburile ascunse în spate și dedesubt.)", model: desenCub(h, 26, false), o: v.o.map(String), a: v.a, ex: `Înălțimile stâlpilor, pe rânduri: ${[0, 1, 2].map(y => [0, 1, 2].map(x => h[x][y]).join("-")).join(" / ")}, adică ${tot} cuburi. Cine numără doar fețele vizibile ajunge la un număr mai mic.` };
@@ -399,8 +400,9 @@ function formaPlana(f) {
   return `<div style="text-align:center">${svg(60, 60, s, f, 56)}<div style="font-size:13px">${f}</div></div>`;
 }
 function rezultatSect(tip, p0, n) { return tip === "sfera" ? "cerc" : clasifica(sectiune(corp(tip), p0, n)) }
-const genSectiune = sigur(() => {
-  const [tip, p0, n] = PK(SECT), f = rezultatSect(tip, p0, n); if (f === "alt" || f === "paralelogram") return null;
+const greuSect = ([tip, p0, n]) => tip === "sfera" && n[0] ? 2 : eq(n, [0, 0, 1]) ? 1 : n.filter(x => x).length === 1 ? 2 : 3;
+const genSectiune = sigur((ctx, i, niv) => { // niv 1: paralel cu baza; 2–3: vertical; 4–5: oblic
+  const [tip, p0, n] = PK(niv ? SECT.filter(s => greuSect(s) === [0, 1, 2, 2, 3, 3][niv]) : SECT), f = rezultatSect(tip, p0, n); if (f === "alt" || f === "paralelogram") return null;
   const v = variante(f, ["cerc", "elipsă", "pătrat", "dreptunghi", "triunghi", "trapez", "hexagon", "pentagon"].filter(x => x !== f), 4); if (!v) return null;
   const ex = { cerc: "Orice tăiere paralelă cu baza unui corp rotund (și orice tăiere a sferei) dă un cerc.", "elipsă": "Un plan înclinat care taie corpul rotund fără să atingă baza dă o elipsă.", "pătrat": "Planul e paralel cu o față pătrată, deci secțiunea copiază fața.", dreptunghi: "Planul trece prin axa sau prin două muchii opuse: laturile secțiunii sunt înălțimea și o lățime diferită de ea.", triunghi: "Planul trece prin vârf sau taie doar trei fețe (un colț), deci secțiunea are trei laturi.", trapez: "Planul vertical taie corpul care se îngustează în sus: secțiunea are baza mare jos și baza mică sus.", hexagon: "Planul perpendicular pe diagonala cubului, prin centru, taie toate cele 6 fețe: hexagon regulat.", pentagon: "Planul taie cinci fețe." }[f];
   return { q: `Planul roșu taie ${CORPN[tip]}. Ce formă are secțiunea (fața tăiată)?`, model: desenCorp(tip, p0, n), o: v.o.map(formaPlana), a: v.a, ex };
@@ -524,8 +526,84 @@ const genEfective = sigur((ctx, i, niv) => {
   return { q, model, o: v.o, a: v.a, text: 1, niv, ex };
 });
 
+/* ---------- 21. Memoria cifrelor (șir afișat cifră cu cifră, apoi redat direct, invers sau ordonat) ---------- */
+const genCifre = sigur((ctx, i, niv) => {
+  niv = NIV(niv, i); const lung = 3 + niv, d = [];
+  while (d.length < lung) { const c = R(1, 9); if (c !== d[d.length - 1]) d.push(c) }
+  const mod = niv <= 2 ? (i % 2 ? "invers" : "direct") : niv >= 5 && i % 2 ? "crescator" : "invers";
+  const tr = { direct: x => x, invers: x => x.slice().reverse(), crescator: x => x.slice().sort((a, b) => a - b) }, f = x => x.join(" ");
+  const cor = tr[mod](d), cand = [];
+  for (let k = 0; k < cor.length - 1; k++) { const x = cor.slice(); [x[k], x[k + 1]] = [x[k + 1], x[k]]; cand.push(x) }
+  if (mod !== "direct") cand.push(d.slice()); if (mod !== "invers") cand.push(d.slice().reverse());
+  for (let k = 0; k < 3; k++) { const x = cor.slice(), j = R(0, x.length - 1); x[j] = (x[j] % 9) + 1; cand.push(x) }
+  const v = variante(f(cor), SH(cand.map(f)).filter(s => s !== f(cor)), 4); if (!v) return null;
+  const cer = { direct: "în aceeași ordine", invers: "în ordine INVERSĂ (de la ultima la prima)", crescator: "ordonate CRESCĂTOR" }[mod];
+  const model = `<div class="psiSpan" data-d="${d.map(c => String.fromCharCode(97 + c)).join("")}" style="text-align:center;color:var(--ink)"><div class="spanEcran" style="font:600 56px/1 ui-monospace,Consolas,monospace;min-height:72px;display:flex;align-items:center;justify-content:center">·</div><button type="button" data-span>Arată șirul (o singură dată)</button></div>`;
+  return { q: `Apasă butonul: vor apărea ${lung} cifre, pe rând, câte o secundă. Apoi alege șirul ${cer}.`, model, o: v.o, a: v.a, text: 1, niv, scurt: 1, ex: `Șirul a fost ${f(d)}; ${cer} devine ${f(cor)}. Ajută să grupezi cifrele câte 2–3 (ca la un număr de telefon) și să le repeți în gând în timp ce apar.` };
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-span]"); if (!b) return;
+  const box = b.closest(".psiSpan"), ecr = box.querySelector(".spanEcran"), d = [...box.dataset.d].map(c => c.charCodeAt(0) - 97);
+  b.disabled = true; b.textContent = "Urmărește…"; let k = 0;
+  const pas = () => { if (!document.body.contains(ecr)) return; if (k >= d.length) { ecr.textContent = "?"; b.textContent = "Șirul s-a încheiat"; return } ecr.textContent = d[k++]; setTimeout(() => { ecr.textContent = ""; setTimeout(pas, 250) }, 850) };
+  setTimeout(pas, 400);
+});
+
+/* ---------- 22. Timp de reacție (go / no-go) ---------- */
+let RT = null;
+const RT_N = 30;
+function rtStart(el) {
+  const tinte = SH(Array.from({ length: RT_N }, (_, k) => k < RT_N * .7)); RT = { el, faza: "run", k: -1, tinte, rez: [], antic: 0, stim: false, t0: 0, tm: 0 };
+  el.innerHTML = rtBara() + `<div id="rtZona" role="button" tabindex="0" aria-label="Zona de reacție: atinge când apare cercul verde" style="height:280px;border:2px solid var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:manipulation;cursor:pointer"><span id="rtStim" style="font-size:40px;color:var(--ink)">+</span></div><p class="muted" id="rtInfo" style="text-align:center">Încercarea 0 din ${RT_N}</p>`;
+  const z = document.getElementById("rtZona"); z.addEventListener("pointerdown", rtApasa); z.focus();
+  rtUrm();
+}
+const rtBara = () => `<div class="box" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b>Timp de reacție</b><button class="ghost" id="psiInapoi">Înapoi la exerciții</button></div>`;
+function rtUrm() {
+  if (!RT || !document.body.contains(RT.el.querySelector("#rtZona"))) { RT = null; return }
+  RT.k++; if (RT.k >= RT_N) return rtGata();
+  const s = document.getElementById("rtStim"); s.innerHTML = "+"; RT.stim = false; document.getElementById("rtInfo").textContent = `Încercarea ${RT.k + 1} din ${RT_N}`;
+  RT.tm = setTimeout(() => {
+    if (!RT) return; RT.stim = true; RT.t0 = performance.now(); const t = RT.tinte[RT.k];
+    s.innerHTML = t ? `<svg width="120" height="120" viewBox="0 0 120 120" aria-label="cerc verde"><circle cx="60" cy="60" r="52" fill="#2e9e5b"/></svg>` : `<svg width="120" height="120" viewBox="0 0 120 120" aria-label="pătrat roșu"><rect x="10" y="10" width="100" height="100" fill="#c0392b"/></svg>`;
+    RT.tm = setTimeout(() => { if (!RT || !RT.stim) return; RT.stim = false; RT.rez.push({ t, rt: null }); s.innerHTML = ""; RT.tm = setTimeout(rtUrm, 350) }, 1000);
+  }, 800 + Math.random() * 1600);
+}
+function rtApasa(e) {
+  if (!RT || RT.faza !== "run") return; if (e) e.preventDefault();
+  const s = document.getElementById("rtStim");
+  if (!RT.stim) { RT.antic++; clearTimeout(RT.tm); s.innerHTML = '<span style="font-size:22px">Prea devreme – așteaptă stimulul</span>'; RT.k--; RT.tm = setTimeout(rtUrm, 900); return }
+  RT.stim = false; clearTimeout(RT.tm); const rt = Math.round(performance.now() - RT.t0), t = RT.tinte[RT.k]; RT.rez.push({ t, rt });
+  s.innerHTML = t ? `<span style="font-size:22px">${rt} ms</span>` : '<span style="font-size:22px">Greșit: pătratul roșu nu se atinge</span>'; RT.tm = setTimeout(rtUrm, t ? 450 : 900);
+}
+document.addEventListener("keydown", e => { if (RT && RT.faza === "run" && (e.code === "Space" || e.key === " ")) rtApasa(e) });
+function rtGata() {
+  const r = RT.rez, hit = r.filter(x => x.t && x.rt !== null), omis = r.filter(x => x.t && x.rt === null).length, fa = r.filter(x => !x.t && x.rt !== null).length, cr = r.filter(x => !x.t && x.rt === null).length;
+  const rts = hit.map(x => x.rt).sort((a, b) => a - b), med = rts.length ? rts[Math.floor(rts.length / 2)] : 0;
+  const acc = Math.max(0, (hit.length + cr - RT.antic) / RT_N), vit = rts.length ? Math.max(0, Math.min(1, (750 - med) / 450)) : 0, p = Math.round(70 * acc + 30 * vit);
+  RT.faza = "gata"; salveazaIst("react", p);
+  const h = (ST().S.psi && ST().S.psi.react || []).slice(-8).map(x => x.p).join(" · ");
+  RT.el.innerHTML = rtBara() + `<div class="ruled"><p style="margin:0 0 6px"><b>Rezultat: ${p} din 100</b></p>
+  <ul style="margin:0"><li>Timp median de reacție la cercul verde: <b>${med ? med + " ms" : "–"}</b>${rts.length ? ` (cel mai rapid ${rts[0]} ms, cel mai lent ${rts[rts.length - 1]} ms)` : ""}</li>
+  <li>Cercuri verzi atinse: ${hit.length} din ${hit.length + omis}${omis ? ` (${omis} ratate)` : ""}</li>
+  <li>Pătrate roșii atinse greșit: ${fa} din ${fa + cr}</li><li>Apăsări înainte de stimul: ${RT.antic}</li></ul>
+  ${h ? `<p class="muted" style="margin:6px 0 0">Încercările tale: ${h}</p>` : ""}</div>
+  <p class="muted" style="font-size:14px">Punctajul combină corectitudinea (70%) cu viteza (30%). La o sarcină de alegere ca aceasta, timpii obișnuiți sunt de aproximativ 300–500 ms; valoarea depinde și de telefon sau calculator, deci compară-te cu tine, nu cu alții. Contează mai mult să nu atingi pătratul roșu decât să fii foarte rapid: la testare se urmărește și controlul impulsului.</p>
+  <div class="row"><button id="rtNou">Încă o rundă</button><button class="ghost" id="psiInapoi">Înapoi la exerciții</button></div>`;
+}
+function renderReact(el) {
+  if (RT && RT.faza === "run" && el.contains(document.getElementById("rtZona"))) return;
+  if (RT) clearTimeout(RT.tm); RT = null;
+  el.innerHTML = rtBara() + `<div class="box"><p>Pe ecran apare, la intervale neregulate, fie un <b style="color:#2e9e5b">cerc verde</b>, fie un <b style="color:#c0392b">pătrat roșu</b>.</p><ul><li>La <b>cercul verde</b>: atinge zona (sau apasă Spațiu) cât poți de repede.</li><li>La <b>pătratul roșu</b>: nu face nimic.</li><li>Nu apăsa înainte să apară stimulul.</li></ul><p>${RT_N} de încercări, cam un minut și jumătate. Stai comod și ține degetul aproape de ecran.</p><button id="rtGo">Începe</button></div>`;
+}
+document.addEventListener("click", e => {
+  const t = e.target; if (!t.closest) return;
+  if (t.closest("#rtGo") || t.closest("#rtNou")) { const el = t.closest("#psi") || document.getElementById("psi"); rtStart(el); return }
+  if (t.closest("#psiInapoi") && RT) { clearTimeout(RT.tm); RT = null }
+}, true);
+
 /* ---------- 20. Test adaptiv: următorul item e mai greu după un răspuns corect ---------- */
-const ADAPT = [genTraseu, genRot3D, genDistrib, genCorectura, genEfective, genCeas];
+const ADAPT = [genTraseu, genRot3D, genDistrib, genCorectura, genEfective, genCeas, genMatrice, genVedere, genCuburi, genSectiune, genCifre];
 const genAdaptiv = (ctx, i, niv) => { const it = PK(ADAPT)(ctx, i, niv || 2); it.niv = niv || 2; return it };
 /* ---------- tipurile de aptitudini (se adaugă la PSI din app.js) ---------- */
 const T = {
@@ -548,7 +626,9 @@ const T = {
   distr: { t: "Atenție distributivă", dur: 300, n: 10, gen: genDistrib, d: "Cifre în cercuri și pătrate. Ții două numărători în paralel, după două reguli diferite.", grup: "aten" },
   corect: { t: "Corectură cu regulă", dur: 300, n: 10, gen: genCorectura, d: "Rânduri de litere b, d, p, q și o regulă de barare care se schimbă de la un rând la altul. Câte litere se barează?", grup: "aten" },
   efect: { t: "Tabele de efective", dur: 420, n: 10, gen: genEfective, d: "Un tabel cu agenți pe secții și ture: totaluri, diferențe, procente, medii și completarea normei.", grup: "num" },
-  adapt: { t: "Test adaptiv (mixt)", dur: 720, n: 15, gen: genAdaptiv, adapt: true, d: "Itemi amestecați (hartă, rotire 3D, atenție, corectură, tabele, ceasuri). După un răspuns corect urmează un item mai greu, după unul greșit, unul mai ușor. Răspunsul nu se mai poate schimba.", grup: "num" },
+  cifre: { t: "Memoria cifrelor", dur: 360, n: 10, gen: genCifre, d: "Cifre afișate pe rând, câte o secundă. Le alegi în aceeași ordine, invers sau ordonate; șirurile cresc de la 4 la 8 cifre.", grup: "aten" },
+  react: { t: "Timp de reacție", dur: 0, render: renderReact, d: "Atingi ecranul la cercul verde și te abții la pătratul roșu. Măsoară viteza și controlul impulsului (30 de încercări).", grup: "aten" },
+  adapt: { t: "Test adaptiv (mixt)", dur: 720, n: 15, gen: genAdaptiv, adapt: true, d: "Itemi amestecați (matrici, cuburi, secțiuni, hartă, rotire 3D, atenție, corectură, tabele, ceasuri, cifre). După un răspuns corect urmează un item mai greu, după unul greșit, unul mai ușor. Răspunsul nu se mai poate schimba.", grup: "num" },
   prop: { t: "Propoziția corectă", dur: 300, n: 12, gen: dinBanca("propozitie", "propozitie"), d: "Patru variante ale aceleiași propoziții: doar una este corectă gramatical și ortografic.", grup: "verb" }
 };
 
@@ -663,5 +743,5 @@ for (const c of C()) T["q_" + c.id] = { t: c.t, d: c.d, dur: 0, chest: c.id, gru
 T.sit = { t: "Situații din penitenciar", d: "16 situații reale din muncă (corupere, provocări, colegi, ierarhie, incidente), câte 4 reacții. Primești punctaj pe 8 competențe și explicația fiecărei variante.", dur: 0, sit: 1, grup: "pers" };
 window.PSIHO_TIPURI = T;
 window.PSIHO = { renderChest: (el, k) => { window.__psiK = k; renderChest(el, k) }, renderSit, resetChest: () => { PQ = null }, resetSit: () => { PS = null },
-  _test: { genTraseu, genRot3D, genDistrib, genCorectura, genEfective, genAdaptiv, canon, imagine, ROT24, ADAPT, genAscunse, genCeas, genSectiune, contine, normF, corp, sectiune, clasifica, rezultatSect, SECT, genMatrice, genSirFig, genVedere, genCuburi, genCubDesf, genPiesa, genFete, genSageti, genTabel, prepMemorie, genMemorie, pliaza, RETELE, hartaCub, vedere, scorChest, profilChest } };
+  _test: { genCifre, greuSect, genTraseu, genRot3D, genDistrib, genCorectura, genEfective, genAdaptiv, canon, imagine, ROT24, ADAPT, genAscunse, genCeas, genSectiune, contine, normF, corp, sectiune, clasifica, rezultatSect, SECT, genMatrice, genSirFig, genVedere, genCuburi, genCubDesf, genPiesa, genFete, genSageti, genTabel, prepMemorie, genMemorie, pliaza, RETELE, hartaCub, vedere, scorChest, profilChest } };
 })();
