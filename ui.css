@@ -95,3 +95,11 @@ main{overflow-wrap:break-word}
 #nav .snav{align-items:center}#nav .snav a,#nav .snav button{white-space:nowrap;flex:none}
 .art h4 button{flex:none;white-space:nowrap}
 .art,#estBox{scroll-margin-top:var(--hh,130px)}
+
+/* comutatorul zi/seară, în antet, mereu vizibil */
+.hdrRow{display:flex;align-items:center;gap:8px}
+.hdrRow .posturi{flex:1 1 auto;min-width:0}
+#temaBtn{flex:none;margin-top:6px;min-height:40px;padding:4px 12px;border-radius:999px;background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500;white-space:nowrap}
+@media(max-width:720px){#temaBtn{min-width:44px;padding:4px 10px}#temaBtn span{display:none}}
+/* figurile din testele psihologice, în modul de seară */
+:root:root[data-tema=seara]{--psiA:#46637a;--psiB:#33495b;--psiC:#243442}

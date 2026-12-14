@@ -880,11 +880,17 @@ const grupaDe=v=>(GRUPE.find(g=>g.v.includes(v))||GRUPE[0]);
 if(!S.grUlt)S.grUlt={};
 function renderNav(v){
  const g=grupaDe(v);if(g.id!=="acasa")S.grUlt[g.id]=v;
- const tb=document.documentElement.dataset.tema==="seara"?"☀ Zi":"☾ Seară";
- $("#nav").innerHTML=`<div class="gnav">${GRUPE.map(x=>`<a href="#${x.id==="acasa"?"acasa":(S.grUlt[x.id]||x.v[0])}" data-g="${x.id}"${x.id===g.id?' aria-current="page"':""}>${svg(x.id)}<span>${esc(x.id==="concursul"?"Concursul":x.t)}</span></a>`).join("")}<button type="button" class="tema" data-tema>${tb}</button></div>`+
-  `<div class="snav">${g.id==="acasa"?"":g.v.map(x=>`<a href="#${x}"${x===v?' aria-current="page"':""}>${esc(NUMEV[x])}</a>`).join("")}<button type="button" class="ghost tema2" data-tema>${tb}</button></div>`;
+ $("#nav").innerHTML=`<div class="gnav">${GRUPE.map(x=>`<a href="#${x.id==="acasa"?"acasa":(S.grUlt[x.id]||x.v[0])}" data-g="${x.id}"${x.id===g.id?' aria-current="page"':""}>${svg(x.id)}<span>${esc(x.id==="concursul"?"Concursul":x.t)}</span></a>`).join("")}</div>`+
+  `<div class="snav">${g.id==="acasa"?"":g.v.map(x=>`<a href="#${x}"${x===v?' aria-current="page"':""}>${esc(NUMEV[x])}</a>`).join("")}</div>`;
+ temaBtn();
 }
-$("#nav").addEventListener("click",e=>{if(!e.target.closest("[data-tema]"))return;setTema(document.documentElement.dataset.tema==="seara"?"hartie":"seara");renderNav(VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"acasa")});
+/* comutatorul zi/seară stă în antet, lângă file: vizibil pe orice pagină și în orice submeniu */
+function temaBtn(){let b=$("#temaBtn");
+ if(!b){const po=$(".posturi");if(!po)return;const rw=document.createElement("div");rw.className="hdrRow";po.before(rw);rw.appendChild(po);
+  b=document.createElement("button");b.type="button";b.id="temaBtn";rw.appendChild(b);
+  b.onclick=()=>{setTema(document.documentElement.dataset.tema==="seara"?"hartie":"seara");temaBtn()}}
+ const s=document.documentElement.dataset.tema==="seara";b.innerHTML=s?"☀<span> Zi</span>":"☾<span> Seară</span>";
+ b.setAttribute("aria-label",s?"Treci la modul de zi":"Treci la modul de seară");b.setAttribute("aria-pressed",String(s))}
 function renderTiles(){const el=$("#tiles");if(!el)return;const az=$("#azi");if(az&&az.nextElementSibling!==el)az.after(el);el.innerHTML=GRUPE.slice(1).map(x=>`<a class="tile" href="#${S.grUlt[x.id]||x.v[0]}"><b>${svg(x.id)}${esc(x.t)}</b><span>${esc(x.d)}</span></a>`).join("")}
 function route(){
  const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"acasa";
