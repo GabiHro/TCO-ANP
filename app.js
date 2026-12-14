@@ -9,8 +9,12 @@ try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v)S=Object.assign(S
 /* tema: hârtie (implicit) sau seară; comună tuturor posturilor */
 if(!S.hl)S.hl={};if(!S.grUlt)S.grUlt={};
 const TEMA_K="anp-tema";
-function setTema(t){if(t!=="seara")t="hartie";document.documentElement.dataset.tema=t;try{localStorage.setItem(TEMA_K,t)}catch(e){}}
+function setTema(t){if(t!=="seara")t="hartie";document.documentElement.dataset.tema=t;try{localStorage.setItem(TEMA_K,t)}catch(e){}
+ /* bara de stare a telefonului ia culoarea temei */
+ for(const m of document.querySelectorAll('meta[name="theme-color"]'))m.remove();
+ const m=document.createElement("meta");m.name="theme-color";m.content=t==="seara"?"#1e1c19":"#f6f0e2";document.head.appendChild(m)}
 setTema((()=>{try{return localStorage.getItem(TEMA_K)}catch(e){return null}})());
+addEventListener("storage",e=>{if(e.key===TEMA_K){setTema(e.newValue);temaBtn()}}); /* alt tab sau alt post al aplicației a schimbat tema */
 /* id-uri stabile: progresul nu mai depinde de poziția întrebărilor în fișierele de date */
 const hsh=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)};
 const GID=GRILE.map(g=>"g"+hsh(g.s+"|"+g.q));
