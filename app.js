@@ -844,4 +844,41 @@ syncExCards();
 const hdr=document.querySelector("header");if(hdr&&window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty("--hh",(hdr.offsetHeight+8)+"px")).observe(hdr);
 addEventListener("hashchange",route);route();
 if(!LEGI.docs.length||!window.POST)document.querySelector("main").insertAdjacentHTML("afterbegin",'<div class="warnbox"><b>Lipsesc fișierele aplicației.</b> Nu s-au putut încărca datele din folderul „date” (textele legale, grilele, configurarea postului), așa că termenele și cifrele de mai jos nu sunt corecte. Verifică dacă folderul „date”, cu subfolderele „pct” și „evid”, este lângă index.html (pe GitHub: în același loc cu index.html), apoi redeschide aplicația cu internet.</div>');
+
+/* ---------- raportare probleme: deschide o raportare nouă pe GitHub, cu contextul completat ---------- */
+(function(){
+ const REPO="https://github.com/GabiHro/TCO-ANP/issues/new";
+ let ver="web",selTxt="",selT=0;
+ if(window.caches&&caches.keys)caches.keys().then(k=>{const v=k.find(x=>/^concurs-anp-(?!fonturi)/.test(x));if(v)ver=v.replace("concurs-anp-","")}).catch(()=>{});
+ document.addEventListener("selectionchange",()=>{const s=String(window.getSelection()||"").trim();if(s){selTxt=s.slice(0,500);selT=Date.now()}});
+ const scurt=t=>String(t||"").replace(/\s+/g," ").trim().slice(0,300);
+ function context(){
+  const v=location.hash.slice(1)||"acasa",sec=document.querySelector(`section[data-v="${v}"]`);
+  const L=[];
+  L.push("Postul: "+((window.POST&&POST.id)||"?")+" – "+document.title);
+  L.push("Secțiunea: "+(sec&&sec.querySelector("h1")?scurt(sec.querySelector("h1").textContent):v)+" (#"+v+")");
+  try{if(v==="oficiale"&&typeof ofDesch!=="undefined"&&ofDesch){const o=ofGet(ofDesch);L.push("Subiect deschis: "+ofDesch+(o?" – "+scurt(o.q||o.enunt):""))}}catch(e){}
+  try{if(v==="grile"&&Q&&Q.list&&Q.list.length){const g=GRILE[Q.list[Q.i]];if(g)L.push("Grila: "+GID[Q.list[Q.i]]+" · "+srcName(g.s)+", "+g.r+" – "+scurt(g.q))}}catch(e){}
+  try{if(v==="examen"&&S.ex)L.push("Examen în lucru: "+S.ex.v)}catch(e){}
+  try{if(v==="psihologic"&&typeof PX!=="undefined"&&PX&&PX.k)L.push("Test psihologic: "+PX.k)}catch(e){}
+  const q=sec&&sec.querySelector(".exQ, .q, h2");if(q&&!L.some(x=>x.startsWith("Subiect")))L.push("Pe ecran: "+scurt(q.textContent));
+  if(selTxt&&Date.now()-selT<120000)L.push("Text selectat: „"+scurt(selTxt)+"”");
+  L.push("Versiunea: "+ver);
+  L.push("Dispozitiv: "+scurt(navigator.userAgent).slice(0,160)+" · ecran "+innerWidth+"×"+innerHeight);
+  return L}
+ function link(){
+  const C=context(),v=location.hash.slice(1)||"acasa";
+  const titlu="Problemă: "+v+" – ";
+  const corp="**Ce e greșit:**\n\n\n\n**Cum ar trebui să fie (dacă știi):**\n\n\n\n---\n_Completat automat de aplicație:_\n"+C.map(x=>"- "+x).join("\n");
+  return REPO+"?title="+encodeURIComponent(titlu)+"&body="+encodeURIComponent(corp)}
+ const st=document.createElement("style");
+ st.textContent="#raport{position:fixed;right:12px;bottom:12px;z-index:50;display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;background:var(--bg,#111);color:inherit;border:1px solid currentColor;opacity:.85;font-size:14px;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.35)}#raport:hover,#raport:focus{opacity:1}@media (max-width:600px){#raport{padding:6px 10px;font-size:13px;right:8px;bottom:8px}}@media print{#raport{display:none}}";
+ document.head.appendChild(st);
+ const a=document.createElement("a");a.id="raport";a.target="_blank";a.rel="noopener";a.href=REPO;
+ a.title="Raportează o greșeală sau o problemă. Dacă selectezi întâi textul greșit, îl trimit și pe acela.";
+ a.innerHTML='<span aria-hidden="true">⚑</span> Raportează o problemă';
+ const upd=()=>{a.href=link()};
+ a.addEventListener("pointerdown",upd);a.addEventListener("focus",upd);a.addEventListener("click",upd);
+ document.body.appendChild(a);
+})();
 }
