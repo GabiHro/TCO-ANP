@@ -10,7 +10,7 @@ exportNume: "progres-ofiter-pct",
 termen: new Date(2026,11,24,15,0),
 interviuAnexa: "Anexa nr. 4 la anunțul nr. 49190/2026 (metodologia interviului)",
 eticheteStare: {bad:"Nu este în aplicație", warn:"Atenție"},
-primaProba: new Date(2027,0,18),
+minimProba: new Date(2027,0,18), /* „nu mai devreme de”; data folosită e estimarea din date/estimare-proba.js */
 ordine: ["ROFANP","L145","OMJ2794","D321","L254","CP","L78","L39","L535","L143","L182","HG781","HG585"],
 grileNota: "Grilele sunt formulate după textul actualizat al actelor din bibliografia anunțului nr. 49190/2026 (legislatie.just.ro).",
 examenCum: [

@@ -6,7 +6,7 @@ key: "anp-ofiter-profesor-v1",
 progTip: "anp-ofiter-profesor-progres",
 exportNume: "progres-ofiter-profesor",
 termen: new Date(2026,11,24,15,0),
-primaProba: new Date(2027,0,18),
+minimProba: new Date(2027,0,18), /* „nu mai devreme de”; data folosită e estimarea din date/estimare-proba.js */
 ordine: ["OMJ2794","L145","L254","HG157","OMJ1322","L213","L198"],
 rezNume: {PAN:"Rezumat Pânișoară",CUC:"Rezumat Cucoș"},
 rezScurt: {PAN:"Pânișoară",CUC:"Cucoș"},

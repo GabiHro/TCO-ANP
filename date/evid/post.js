@@ -7,7 +7,7 @@ key: "anp-ofiter-evidenta-v1",
 progTip: "anp-ofiter-evidenta-progres",
 exportNume: "progres-ofiter-evidenta",
 termen: new Date(2026,11,24,15,0),
-primaProba: new Date(2027,0,18),
+minimProba: new Date(2027,0,18), /* „nu mai devreme de”; data folosită e estimarea din date/estimare-proba.js */
 ordine: ["L254","HG157","OMJ2188","CP","CPP","D500165","L145","OMJ2794","L198"],
 rezNume: {PAN:"Rezumat Pânișoară",CUC:"Rezumat Cucoș"},
 rezScurt: {PAN:"Pânișoară",CUC:"Cucoș"},

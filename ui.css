@@ -1,0 +1,97 @@
+/* Temă „hârtie” (crem) și meniul pe grupe. Se încarcă după stilul din pagină și îl suprascrie.
+   Hârtie: cerneală caldă pe crem, un singur accent (albastru-petrol stins). Seară: crem pe gri-cald închis. */
+:root:root{color-scheme:light;
+ --bg:#f6f0e2;--paper:#fbf8f0;--ink:#2a251e;--mute:#6a604f;--blue:#2e5a72;--blue2:#e2e8e4;
+ --line:#e3d9c4;--red:#a9432f;--ok:#3b7346;--warn:#8f6210;
+ --hlg:#f7dc6f;--hlv:#b9e2b0;--hlr:#f4bfcf;--nb:64px}
+:root:root[data-tema=seara]{color-scheme:dark;
+ --bg:#1e1c19;--paper:#272420;--ink:#ebe4d4;--mute:#b2a892;--blue:#9cc2d6;--blue2:#2e3a3f;
+ --line:#3a352d;--red:#e2907c;--ok:#8fc89b;--warn:#e0b55e;
+ --hlg:rgba(240,200,70,.38);--hlv:rgba(120,200,120,.32);--hlr:rgba(240,120,160,.32)}
+body{font-size:17px;line-height:1.65;-webkit-font-smoothing:antialiased}
+h1{font-size:clamp(24px,3.6vw,34px);font-weight:600;color:var(--ink)}
+h2{font-size:clamp(20px,2.6vw,25px);font-weight:600}
+.big{color:var(--blue);font-size:clamp(34px,6vw,52px);font-weight:600}
+.box{border:0;border-radius:14px;box-shadow:0 1px 2px rgba(60,45,20,.07)}
+:root[data-tema=seara] .box{box-shadow:none}
+.ruled{background-image:none;border-left:3px solid var(--blue)}
+button,.btn{border-radius:10px}
+.lede{max-width:65ch}
+main{padding-top:18px}
+
+/* antet: posturile ca file discrete */
+header{border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(0,0,0,.02)}
+.posturi{gap:4px;padding-top:6px}
+.posturi a{border:0;border-radius:10px;background:transparent;color:var(--mute);font-size:14px;min-height:40px;padding:6px 12px}
+.posturi a[aria-current=page]{background:var(--paper);color:var(--ink);box-shadow:inset 0 -2px 0 var(--blue)}
+.posturi a[aria-current=page] small{color:var(--mute)}
+
+/* meniul: grupe + secțiunile grupei curente */
+#nav{display:block;padding:0;overflow:visible}
+#nav .gnav{display:flex;gap:4px;padding:6px 0 0;align-items:center}
+#nav .gnav a{flex:none;display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--mute);font-weight:600;padding:8px 14px;border-radius:10px;min-height:44px}
+#nav .gnav a[aria-current]{color:var(--ink);background:var(--paper)}
+#nav .gnav a svg{width:20px;height:20px;flex:none}
+#nav .gnav .tema{margin-left:auto;background:transparent;border:1px solid var(--line);color:var(--ink);font-weight:500;min-height:40px;padding:6px 12px}
+#nav .snav{display:flex;gap:6px;overflow-x:auto;padding:8px 0 10px;scrollbar-width:none}
+#nav .snav:empty{display:none}
+#nav .snav a{flex:none;text-decoration:none;color:var(--ink);padding:6px 14px;border-radius:999px;border:1px solid var(--line);min-height:40px;display:flex;align-items:center;font-size:15.5px;background:transparent}
+#nav .snav a[aria-current]{background:var(--blue);border-color:var(--blue);color:var(--bg)}
+#nav a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+
+/* Acasă: cele 4 grupe */
+.tiles{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));margin:0 0 26px}
+.tile{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--ink);background:var(--paper);border-radius:14px;padding:16px 18px;box-shadow:0 1px 2px rgba(60,45,20,.07)}
+.tile b{font-family:Lexend,sans-serif;font-size:19px;font-weight:600;display:flex;gap:10px;align-items:center}
+.tile b svg{width:24px;height:24px;color:var(--blue)}
+.tile span{color:var(--mute);font-size:15px;line-height:1.45}
+.tile:hover b{color:var(--blue)}
+
+/* Citește: coloană ca o pagină de carte */
+#reader{max-width:70ch;font-size:18px;line-height:1.75}
+#reader .art{padding:18px 0}
+#reader .art p{margin:6px 0}
+
+/* telefon: grupele jos, ca bară de aplicație */
+@media(max-width:720px){
+ #nav .gnav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--paper);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom));justify-content:space-around;gap:0}
+ #nav .gnav a{flex:1 1 0;flex-direction:column;gap:2px;padding:6px 2px;font-size:11.5px;font-weight:600;min-height:var(--nb);justify-content:center;text-align:center;line-height:1.1}
+ #nav .gnav a[aria-current]{background:transparent;color:var(--blue)}
+ #nav .gnav .tema{position:fixed;top:auto;right:10px;bottom:calc(var(--nb) + 16px);display:none}
+ main{padding-bottom:calc(var(--nb) + 40px)}
+ #raport{bottom:calc(var(--nb) + 12px)!important}
+ .posturi a{font-size:13px;padding:6px 8px}
+ #reader{font-size:17.5px}
+}
+@media print{#nav,.posturi{display:none}}
+
+/* marcaje */
+.hl{border-radius:2px;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.hl-g{background:var(--hlg)}.hl-v{background:var(--hlv)}.hl-r{background:var(--hlr)}
+.hl-u{text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:3px}
+.hl-n::after{content:"✎";font-size:.75em;color:var(--blue);margin-left:2px;vertical-align:super}
+#hlBar{position:fixed;z-index:60;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px rgba(40,30,10,.18)}
+#hlBar[hidden]{display:none}
+#hlBar button{min-height:44px;min-width:44px;padding:0;border-radius:50%;border:2px solid var(--line);font-weight:600}
+#hlBar .hlb.on,#hlBar .hlt.on{border-color:var(--ink)}
+#hlBar .hlt{background:transparent;color:var(--ink);font-size:18px}
+#hlBar .hlNota{flex-basis:100%;font-size:15px;color:var(--ink);padding:2px 4px 4px;border-bottom:1px solid var(--line)}
+#hlBar .hlMsg{font-size:15px;color:var(--mute);padding:4px}
+.marc p{margin:8px 0 0;line-height:1.6}
+.marc a{text-decoration:none}
+@media(min-width:721px){#nav .snav .tema2{display:none}}
+@media(max-width:720px){#nav .snav .tema2{margin-left:auto;min-height:40px;padding:4px 12px;border-radius:999px;font-weight:500}}
+
+/* Acasă mai compactă: cifrele pe un rând, grupele imediat dedesubt */
+.posturi{scrollbar-width:none}.posturi::-webkit-scrollbar,#nav .snav::-webkit-scrollbar{display:none}
+section[data-v=acasa] .count{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:6px 0 18px}
+section[data-v=acasa] .count .box{padding:12px}
+section[data-v=acasa] .count .big{font-size:clamp(26px,5vw,40px)}
+section[data-v=acasa] .count .big small{display:block;margin:2px 0 0;font-size:13px}
+section[data-v=acasa] .count .lbl{font-size:12.5px;line-height:1.3;margin-bottom:4px}
+@media(max-width:720px){section[data-v=acasa]>.lede{display:none}section[data-v=acasa]>h1{font-size:22px}}
+
+main{overflow-wrap:break-word}
+#nav .snav{align-items:center}#nav .snav a,#nav .snav button{white-space:nowrap;flex:none}
+.art h4 button{flex:none;white-space:nowrap}
+.art,#estBox{scroll-margin-top:var(--hh,130px)}

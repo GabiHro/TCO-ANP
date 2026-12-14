@@ -6,6 +6,11 @@ const POST=window.POST||{};
 const KEY=POST.key;
 let S={read:{},cards:{},q:{},dosar:{},calc:{},notes:{},ex:null,exIst:[],ped:{},plan:null,slabe:{},ct:null,ctIst:[],inote:{},psi:{},sp:{},spCur:null,spF:""};
 try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v)S=Object.assign(S,v)}catch(e){}
+/* tema: hârtie (implicit) sau seară; comună tuturor posturilor */
+if(!S.hl)S.hl={};if(!S.grUlt)S.grUlt={};
+const TEMA_K="anp-tema";
+function setTema(t){if(t!=="seara")t="hartie";document.documentElement.dataset.tema=t;try{localStorage.setItem(TEMA_K,t)}catch(e){}}
+setTema((()=>{try{return localStorage.getItem(TEMA_K)}catch(e){return null}})());
 /* id-uri stabile: progresul nu mai depinde de poziția întrebărilor în fișierele de date */
 const hsh=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)};
 const GID=GRILE.map(g=>"g"+hsh(g.s+"|"+g.q));
@@ -31,8 +36,18 @@ function syncComun(id,v){if(!CHEIE2||!COM.has(id))return;try{const o=JSON.parse(
 {const r=altRead();let n=0;for(const id of COM)if(r[id]&&!S.read[id]){S.read[id]=true;n++}if(n)save()}
 /* data primei probe: din anunț sau aleasă de tine (când nu există un concurs anunțat) */
 const tintaImplicita=()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+60);return d};
-let PRIMA_PROBA=POST.primaProba||(S.tinta?new Date(S.tinta):tintaImplicita());
-if(!POST.primaProba&&!S.tinta){S.tinta=PRIMA_PROBA.getTime();save()}
+/* data estimată a primei probe, din concursurile TCO anterioare (date/estimare-proba.js) */
+const zDin=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const dLung=d=>d.toLocaleDateString("ro-RO",{day:"2-digit",month:"2-digit",year:"numeric"});
+const isoZi=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const EST=(()=>{const E=window.ESTIMARE;if(!E||!E.serii)return null;
+ const ok=E.serii.filter(s=>!s.exclus),zile=(a,b)=>Math.round((zDin(b)-zDin(a))/864e5);
+ const g=ok.map(s=>zile(s.anunt,s.proba)).sort((x,y)=>x-y),gm=ok.map(s=>zile(s.minim,s.proba));
+ const med=g.reduce((x,y)=>x+y,0)/g.length,mid=g.length%2?g[(g.length-1)/2]:(g[g.length/2-1]+g[g.length/2])/2;
+ const A=zDin(E.curent.anunt),M=zDin(E.curent.minim),plus=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+Math.round(n));
+ return {medie:plus(A,med),mediana:plus(A,mid),devreme:plus(M,Math.min(...gm)),tarziu:plus(A,Math.max(...g)),minim:M,anunt:A,n:ok.length,zile:Math.round(med),zileMin:Math.min(...gm),zile2:zile}})();
+let PRIMA_PROBA=POST.primaProba||(S.tinta?new Date(S.tinta):EST?EST.medie:tintaImplicita());
+if(!POST.primaProba&&!S.tinta&&!EST){S.tinta=PRIMA_PROBA.getTime();save()}
 let FINAL_CITIRE=new Date(PRIMA_PROBA.getTime()-10*864e5);
 function setTinta(v){const d=new Date(v+"T00:00:00");if(isNaN(d))return;S.tinta=d.getTime();S.plan=null;PRIMA_PROBA=d;FINAL_CITIRE=new Date(d.getTime()-10*864e5);save()}
 const valTinta=()=>{const d=PRIMA_PROBA;return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
@@ -105,6 +120,7 @@ function renderAcasa(){
    $("#salvAman").onclick=()=>{S.amanExport=Date.now()+3*864e5;save();renderAcasa()}}}}
  const a=POST.termen?zileP(POST.termen.getTime()):0, b=zileP(PRIMA_PROBA.getTime());
  if($("#cd1"))$("#cd1").innerHTML=!POST.termen?"–":a>0?`${a}<small>zile rămase</small>`:'<span class="red" style="font-size:28px">termen expirat</span>';
+ {const l2=$("#cd2").previousElementSibling;if(l2&&!POST.primaProba&&EST)l2.innerHTML=(S.tinta?"Prima probă (data aleasă): ":"Prima probă, estimare: ")+dLung(PRIMA_PROBA)+' · <a href="#concurs">de unde</a>'}
  $("#cd2").innerHTML=b>0?`${b}<small>zile de studiu</small>`:'<span style="font-size:28px">a început</span>';
  const qs=Object.values(S.q);const ok=qs.filter(x=>x.ok).length;
  $("#cd3").innerHTML=qs.length?`${Math.round(ok*100/qs.length)}%<small>din ${qs.length}</small>`:'0<small>încă nicio grilă</small>';
@@ -132,7 +148,21 @@ document.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if
 
 /* ---------- concurs ---------- */
 const DOSAR=POST.dosar||[];
+function renderEstimare(){
+ const sec=$('section[data-v=concurs]');if(!EST||!sec)return;let bx=$("#estBox");
+ if(!bx){const tb=[...sec.querySelectorAll("table")].find(t=>/Prima probă de concurs/.test(t.textContent))||[...sec.querySelectorAll(".warnbox,.box")].find(t=>/Prima probă/.test(t.textContent));if(!tb)return;
+  const tr=tb.rows&&[...tb.rows].find(r=>/Prima probă de concurs/.test(r.textContent));if(tr)tr.insertAdjacentHTML("afterend",`<tr><td>Prima probă – estimare (media concursurilor TCO anterioare)</td><td class="n"><b>${dLung(EST.medie)}</b></td></tr>`);
+  bx=document.createElement("div");bx.id="estBox";bx.className="box";bx.style.margin="18px 0";(tb.closest(".scroll")||tb).after(bx)}
+ if(!bx)return;
+ const E=window.ESTIMARE;
+ bx.innerHTML=`<h3>Când va fi, probabil, prima probă</h3><div class="big" style="margin:4px 0 8px">${dLung(EST.medie)}</div>
+ <p style="margin:0 0 8px">În ${EST.n} concursuri anterioare de trecere în corpul ofițerilor, prima probă (de fiecare dată proba practică la calculator) a venit <b>în medie la ${EST.zile} de zile după publicarea anunțului</b>. Aplicată anunțului din ${dLung(EST.anunt)}, media dă <b>${dLung(EST.medie)}</b>; mediana dă ${dLung(EST.mediana)}.</p>
+ <p style="margin:0 0 8px">Cele mai rapide concursuri (2024–2025) au început la ${EST.zileMin} de zile după data minimă din anunț, adică pe la <b>${dLung(EST.devreme)}</b>; cel mai lent (fără concursul amânat) ar duce la ${dLung(EST.tarziu)}. E bine să fii pregătit de la jumătatea lui martie.</p>
+ <p class="muted" style="margin:0 0 10px">Data exactă apare în „calendarul estimativ” al centrelor de concurs, pe anp.gov.ro, de obicei cu 1–2 săptămâni înainte. Este o estimare, nu o dată oficială.</p>
+ <details><summary>Concursurile folosite la calcul</summary><div class="scroll"><table class="stack"><thead><tr><th>Anunț</th><th>Publicat</th><th>Nu mai devreme de</th><th>Prima probă</th><th>Zile de la anunț</th></tr></thead><tbody>${E.serii.map(s=>`<tr${s.exclus?' class="muted"':""}><td>${esc(s.nr)} · ${esc(s.loc)}</td><td class="n">${dLung(zDin(s.anunt))}</td><td class="n">${dLung(zDin(s.minim))}</td><td class="n">${dLung(zDin(s.proba))}</td><td class="n">${EST.zile2(s.anunt,s.proba)}${s.exclus?" – "+esc(s.exclus):""}</td></tr>`).join("")}</tbody></table></div><p class="muted" style="font-size:14px">Sursa: <a href="${esc(E.sursa)}" target="_blank" rel="noopener">anp.gov.ro – concursuri finalizate</a> (anunțurile și calendarele estimative ale centrelor de concurs).</p></details>`;
+}
 function renderConcurs(){
+ renderEstimare();
  $("#dosar").innerHTML=DOSAR.map((t,i)=>`<label class="chk"><input type="checkbox" data-dos="${i}" ${S.dosar[i]?"checked":""}><span>${esc(t)}</span></label>`).join("");
  $("#biblio tbody").innerHTML=SURSE.map((s,i)=>`<tr><td class="n">${i+1}</td><td><b>${esc(s.nume)}</b><div class="muted" style="font-size:14px">${esc(s.cer)}</div></td><td>${STARE[s.st]}</td><td>${esc(s.obs)}</td></tr>`).join("");
 }
@@ -173,11 +203,12 @@ function renderReader(){
   if($("#qMarc").checked&&!sub&&!en)continue;
   const com=COM.has(d.id+":"+b.n);if($("#qCom")&&$("#qCom").checked&&!com)continue;
   n++;const id=artId(d.id,b.n), rd=!!S.read[id];
-  out+=`<div class="art ${rd?"read":""}" id="a-${d.id}-${b.n.replace("^","_")}"><h4><span>Art. ${supN(b.n)}${b.ti?" – "+hl(b.ti,m?"":q):""}${sub?' <span class="tag t-bad">subiect</span>':""}${en?' <span class="tag t-warn">enumerare</span>':""}${com?` <span class="tag t-ok" title="Cerut și în bibliografia pentru postul de ${NUME2}">comun</span>`:""}${b.y?` <span class="tag" style="background:var(--blue2);color:var(--blue)" title="Cerut doar în bibliografia din ${b.y}">${b.y}</span>`:""}</span><button class="ghost" data-read="${esc(id)}" style="min-height:36px;padding:4px 10px;font-size:14px">${rd?"Citit":"Marchează citit"}</button></h4>${b.p.map(p=>p.startsWith("§")?`<p class="nota">${esc(p.slice(1))}</p>`:`<p>${hl(p,m?"":q)}</p>`).join("")}</div>`;
+  out+=`<div class="art ${rd?"read":""}" data-hk="${esc(d.id+"|"+b.n)}" id="a-${d.id}-${b.n.replace("^","_")}"><h4><span>Art. ${supN(b.n)}${b.ti?" – "+hl(b.ti,m?"":q):""}${sub?' <span class="tag t-bad">subiect</span>':""}${en?' <span class="tag t-warn">enumerare</span>':""}${com?` <span class="tag t-ok" title="Cerut și în bibliografia pentru postul de ${NUME2}">comun</span>`:""}${b.y?` <span class="tag" style="background:var(--blue2);color:var(--blue)" title="Cerut doar în bibliografia din ${b.y}">${b.y}</span>`:""}</span><button class="ghost" data-read="${esc(id)}" style="min-height:36px;padding:4px 10px;font-size:14px">${rd?"Citit":"Marchează citit"}</button></h4>${b.p.map(p=>p.startsWith("§")?`<p class="nota">${esc(p.slice(1))}</p>`:`<p>${hl(p,m?"":q)}</p>`).join("")}</div>`;
  }
  if(q&&!n)out+=`<p>Niciun articol nu conține „${esc(q)}”.</p>`;
  else if(!n&&$("#qCom")&&$("#qCom").checked)out+=`<p>Documentul acesta nu are articole comune cu bibliografia pentru ${NUME2}. Materia comună e în: ${Object.keys(CM.docs).map(id=>(docById(id)||{}).scurt||id).join(", ")}.</p>`;
  $("#reader").innerHTML=out;
+ hlApply($("#reader"));
 }
 $("#reader").addEventListener("click",e=>{const b=e.target.closest("[data-read]");if(!b)return;const id=b.dataset.read;S.read[id]=!S.read[id];if(!S.read[id])delete S.read[id];save();syncComun(id,!!S.read[id]);const art=b.closest(".art");art.classList.toggle("read",!!S.read[id]);b.textContent=S.read[id]?"Citit":"Marchează citit"});
 
@@ -295,7 +326,7 @@ function progIncarca(txt){
  if(!o||o.tip!==PROG_TIP||typeof o.date!=="object"){progInfo("Fișierul nu este un progres salvat din această aplicație.");return}
  const cand=o.salvat?new Date(o.salvat).toLocaleString("ro-RO",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"?";
  if(!confirm(`Încarci progresul salvat pe ${cand} (${progRezumat(o.date)}).\n\nProgresul de pe acest dispozitiv (${progRezumat(S)}) va fi înlocuit. Continui?`))return;
- migreaza(o.date);const nou=Object.assign({read:{},cards:{},q:{},dosar:{},calc:{},notes:{},ex:null,exIst:[],ped:{},plan:null,slabe:{},ct:null,ctIst:[],inote:{}},o.date);
+ migreaza(o.date);const nou=Object.assign({read:{},cards:{},q:{},dosar:{},calc:{},notes:{},ex:null,exIst:[],ped:{},plan:null,slabe:{},ct:null,ctIst:[],inote:{},hl:{},grUlt:{}},o.date);if(!nou.hl||typeof nou.hl!=="object")nou.hl={};if(!nou.grUlt||typeof nou.grUlt!=="object")nou.grUlt={};
  for(const k of Object.keys(S))delete S[k];Object.assign(S,nou);S.plan=null;save();syncExCards();fcCur=null;route();progInfo("Progres încărcat. "+progRezumat(S)+".");
 }
 /* în pagina publicată pe claude.ai salvarea trece prin vizualizator (capabilitatea downloads); local, printr-un link obișnuit */
@@ -604,7 +635,7 @@ function renderPlan(){
  renderAzi($("#azi2"));
  const {law,ped}=unitati(), L=law.filter(u=>!S.read[u.id]), Pd=ped.filter(u=>!S.ped[u.id]);
  const zr=Math.max(0,zileIntre(zi(),FINAL_CITIRE.getTime()));
- let html=(POST.primaProba?"":`<div class="box" style="margin-bottom:18px"><label for="tinta"><b>Data la care crezi că va fi prima probă</b></label><div class="row" style="margin-top:6px"><input type="date" id="tinta" value="${valTinta()}" style="width:auto"><span class="muted">Nu există încă un concurs anunțat pentru acest post. Alege o dată (implicit: peste 60 de zile); planul se recalculează. Când apare anunțul, pune data primei probe din el.</span></div></div>`)+`<div class="grid" style="margin-bottom:18px"><div class="box"><div class="lbl">Articole rămase de citit</div><div class="big">${L.length}<small>din ${law.length}</small></div></div>${ped.length?`<div class="box"><div class="lbl">Capitole de carte rămase</div><div class="big">${Pd.length}<small>din ${ped.length}</small></div></div>`:""}<div class="box"><div class="lbl">Ritm necesar</div><div class="big">${zr?Math.ceil(L.length/zr):0}<small>art./zi</small></div></div></div>`;
+ let html=(POST.primaProba?"":`<div class="box" style="margin-bottom:18px"><label for="tinta"><b>Data primei probe, pentru plan</b></label><div class="row" style="margin-top:6px"><input type="date" id="tinta" value="${valTinta()}" style="width:auto">${EST?`<button type="button" class="ghost" data-tpre="medie">Media: ${dLung(EST.medie)}</button><button type="button" class="ghost" data-tpre="devreme">Cea mai devreme plauzibilă: ${dLung(EST.devreme)}</button>${S.tinta?`<button type="button" class="ghost" data-tpre="est">Urmează estimarea</button>`:""}`:""}</div><p class="muted" style="margin:8px 0 0">${EST?`ANP nu a publicat încă data; anunțul spune doar „nu mai devreme de ${dLung(EST.minim)}”. Implicit, planul ține de data medie din concursurile anterioare (<a href="#concurs">vezi calculul</a>). Dacă vrei să fii gata mai devreme, alege „cea mai devreme plauzibilă”. Când apare calendarul oficial, pune data din el.`:`Nu există încă un concurs anunțat pentru acest post. Alege o dată (implicit: peste 60 de zile); planul se recalculează.`}</p></div>`)+`<div class="grid" style="margin-bottom:18px"><div class="box"><div class="lbl">Articole rămase de citit</div><div class="big">${L.length}<small>din ${law.length}</small></div></div>${ped.length?`<div class="box"><div class="lbl">Capitole de carte rămase</div><div class="big">${Pd.length}<small>din ${ped.length}</small></div></div>`:""}<div class="box"><div class="lbl">Ritm necesar</div><div class="big">${zr?Math.ceil(L.length/zr):0}<small>art./zi</small></div></div></div>`;
  if(zr>0){
   const qL=Math.ceil(L.length/zr)||0,sapt=[];let iL=0,iP=0;
   for(let k=0;k<zr;k++){const t=zi()+k*ZI,d=new Date(t);const wk=k===0||d.getDay()===1?sapt.push({de:t,pana:t,law:[],ped:[]}):0;const w=sapt[sapt.length-1];w.pana=t;w.law.push(...L.slice(iL,iL+qL));const pn=Math.ceil(Pd.length*(k+1)/zr);w.ped.push(...Pd.slice(iP,pn));iL+=qL;iP=Math.max(iP,pn)}
@@ -614,6 +645,7 @@ function renderPlan(){
  }
  $("#plan").innerHTML=html;
  const ti=$("#tinta");if(ti)ti.onchange=()=>{setTinta(ti.value);renderPlan()};
+ $$("[data-tpre]").forEach(b=>b.onclick=()=>{if(b.dataset.tpre==="est"){delete S.tinta;S.plan=null;PRIMA_PROBA=EST.medie;FINAL_CITIRE=new Date(PRIMA_PROBA.getTime()-10*864e5);save()}else setTinta(isoZi(EST[b.dataset.tpre]));renderPlan()});
 }
 document.addEventListener("click",e=>{
  const g=e.target.closest("[data-goto]");if(g){e.preventDefault();const [doc,n]=g.dataset.goto.split("|");cur=doc;$("#q").value="";if(location.hash!=="#citeste")location.hash="citeste";else renderCiteste();setTimeout(()=>{renderCiteste();const el=document.getElementById("a-"+doc+"-"+n.replace("^","_"));if(el)el.scrollIntoView({block:"start"})},80)}
@@ -829,21 +861,129 @@ function renderStiZi(){if(!STI.length||!$("#azi"))return;let bx=$("#stiaiZi");
  $("#stiZiLink").onclick=()=>{S.stiF="";S.stiAsc=false;stiI=STI.indexOf(f);stiLege=true;save()}}
 
 /* ---------- rutare ---------- */
-const VIEWS=["acasa","stiai","plan","concurs","psihologic","citeste","carduri","grile","spete","examen","oficiale","calculator","interviu"];
+const VIEWS=["acasa","stiai","plan","concurs","psihologic","citeste","marcaje","carduri","grile","spete","examen","oficiale","calculator","interviu"];
+const NUMEV={acasa:"Acasă",stiai:"Știai că?",plan:"Plan de studiu",concurs:"Concursul",psihologic:"Testare psihologică",citeste:"Citește",marcaje:"Evidențierile mele",carduri:"Flashcarduri",grile:"Grile",spete:"Spețe",examen:"Examen final",oficiale:"Subiecte oficiale",calculator:"Proba la calculator",interviu:"Interviu"};
+const IC={
+ acasa:'<path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h5v-6h3v6h5V10"/>',
+ invat:'<path d="M3 5.5c3-1.3 6-1.3 9 .5 3-1.8 6-1.8 9-.5v13c-3-1.3-6-1.3-9 .5-3-1.8-6-1.8-9-.5z"/><path d="M12 6v13"/>',
+ exersez:'<path d="M4 20h4l11-11-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+ simulez:'<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>',
+ concursul:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'};
+const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
+const GRUPE=[
+ {id:"acasa",t:"Acasă",v:["acasa"],d:""},
+ {id:"invat",t:"Învăț",v:["citeste","marcaje","carduri","stiai"],d:"Citește legile și marchează textul, flashcarduri, „Știai că?”"},
+ {id:"exersez",t:"Exersez",v:["grile","spete","oficiale","psihologic","calculator"],d:"Grile, spețe, subiecte oficiale, testare psihologică, proba la calculator"},
+ {id:"simulez",t:"Simulez",v:["examen","interviu"],d:"Examen final cronometrat și interviul"},
+ {id:"concursul",t:"Concursul meu",v:["concurs","plan"],d:"Anunțul, calendarul, data estimată a primei probe și planul de studiu"}];
+const grupaDe=v=>(GRUPE.find(g=>g.v.includes(v))||GRUPE[0]);
+if(!S.grUlt)S.grUlt={};
+function renderNav(v){
+ const g=grupaDe(v);if(g.id!=="acasa")S.grUlt[g.id]=v;
+ const tb=document.documentElement.dataset.tema==="seara"?"☀ Zi":"☾ Seară";
+ $("#nav").innerHTML=`<div class="gnav">${GRUPE.map(x=>`<a href="#${x.id==="acasa"?"acasa":(S.grUlt[x.id]||x.v[0])}" data-g="${x.id}"${x.id===g.id?' aria-current="page"':""}>${svg(x.id)}<span>${esc(x.id==="concursul"?"Concursul":x.t)}</span></a>`).join("")}<button type="button" class="tema" data-tema>${tb}</button></div>`+
+  `<div class="snav">${g.id==="acasa"?"":g.v.map(x=>`<a href="#${x}"${x===v?' aria-current="page"':""}>${esc(NUMEV[x])}</a>`).join("")}<button type="button" class="ghost tema2" data-tema>${tb}</button></div>`;
+}
+$("#nav").addEventListener("click",e=>{if(!e.target.closest("[data-tema]"))return;setTema(document.documentElement.dataset.tema==="seara"?"hartie":"seara");renderNav(VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"acasa")});
+function renderTiles(){const el=$("#tiles");if(!el)return;const az=$("#azi");if(az&&az.nextElementSibling!==el)az.after(el);el.innerHTML=GRUPE.slice(1).map(x=>`<a class="tile" href="#${S.grUlt[x.id]||x.v[0]}"><b>${svg(x.id)}${esc(x.t)}</b><span>${esc(x.d)}</span></a>`).join("")}
 function route(){
  const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"acasa";
  $$("section[data-v]").forEach(s=>s.classList.toggle("on",s.dataset.v===v));
- $$("#nav a").forEach(a=>a.toggleAttribute("aria-current",a.getAttribute("href")==="#"+v)&&a.setAttribute("aria-current","page"));
- if(v==="acasa"){renderAcasa();renderAzi($("#azi"));renderStiZi();progInfo()}if(v==="stiai")renderStiai();if(v==="plan")renderPlan();if(v==="concurs")renderConcurs();if(v==="psihologic")renderPsi();if(v==="citeste")renderCiteste();
+ renderNav(v);save();
+ if(v==="marcaje")renderMarcaje();
+ if(v==="acasa"){renderAcasa();renderAzi($("#azi"));renderStiZi();progInfo();renderTiles()}if(v==="stiai")renderStiai();if(v==="plan")renderPlan();if(v==="concurs")renderConcurs();if(v==="psihologic")renderPsi();if(v==="citeste")renderCiteste();
  if(v==="carduri"&&!fcCur)fcNext();if(v==="grile"&&!Q)renderQ();if(v==="examen")renderEx();if(v==="oficiale")renderOf();if(v==="spete")renderSp();if(v==="calculator"){renderCalcTest();renderCalc()}if(v==="interviu"){renderGhid();renderIntv()}
  window.scrollTo(0,0);
- const na=$('#nav a[aria-current]');if(na)na.scrollIntoView({block:"nearest",inline:"nearest"});
+ const na=$('#nav .snav a[aria-current]');if(na)na.scrollIntoView({block:"nearest",inline:"nearest"});
 }
 syncExCards();
 /* înălțimea antetului fix, pentru casetele „lipicioase” (cronometru, punctaj) */
 const hdr=document.querySelector("header");if(hdr&&window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty("--hh",(hdr.offsetHeight+8)+"px")).observe(hdr);
 addEventListener("hashchange",route);route();
 if(!LEGI.docs.length||!window.POST)document.querySelector("main").insertAdjacentHTML("afterbegin",'<div class="warnbox"><b>Lipsesc fișierele aplicației.</b> Nu s-au putut încărca datele din folderul „date” (textele legale, grilele, configurarea postului), așa că termenele și cifrele de mai jos nu sunt corecte. Verifică dacă folderul „date”, cu subfolderele „pct” și „evid”, este lângă index.html (pe GitHub: în același loc cu index.html), apoi redeschide aplicația cu internet.</div>');
+
+
+/* ---------- marcaje în textul de citit: evidențiere, subliniere, notă ----------
+   S.hl["doc|art"]=[{id,q,i,c,u,n,t}]: q = textul marcat, i = a câta apariție a lui în articol,
+   c = culoarea (g/v/r sau ""), u = subliniat, n = notă, t = momentul. Ancorat pe text, nu pe poziție. */
+if(!S.hl)S.hl={};
+const HLC={g:"Galben",v:"Verde",r:"Roz"};
+function artNoduri(art){const out=[];for(const p of art.querySelectorAll("p")){const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode())out.push(n)}return out}
+function artText(art){return artNoduri(art).map(n=>n.data).join("")}
+function pozAp(t,q,i){let k=-1;for(let j=0;j<=i;j++){k=t.indexOf(q,k+1);if(k<0)return -1}return k}
+function inveleste(art,s,e,m){
+ let pos=0;for(const n of artNoduri(art)){const a0=pos,a1=pos+n.data.length;pos=a1;
+  if(a1<=s||a0>=e)continue;
+  let x=n;const from=Math.max(s,a0)-a0,to=Math.min(e,a1)-a0;
+  if(to<x.data.length)x.splitText(to);if(from>0)x=x.splitText(from);
+  const sp=document.createElement("span");sp.className="hl"+(m.c?" hl-"+m.c:"")+(m.u?" hl-u":"")+(m.n?" hl-n":"");sp.dataset.hid=m.id;if(m.n)sp.title=m.n;
+  x.parentNode.insertBefore(sp,x);sp.appendChild(x)}
+}
+function hlApply(root){
+ for(const art of root.querySelectorAll(".art[data-hk]")){const L=S.hl[art.dataset.hk];if(!L||!L.length)continue;
+  for(const m of L){const t=artText(art),k=pozAp(t,m.q,m.i);if(k>=0)inveleste(art,k,k+m.q.length,m)}}
+}
+const hlBar=document.createElement("div");hlBar.id="hlBar";hlBar.hidden=true;document.body.appendChild(hlBar);
+let hlSel=null;   // {art,hk,q,i} pentru o selecție nouă sau {hk,id} pentru un marcaj existent
+function hlPoz(rect){const w=Math.min(innerWidth-16,340);hlBar.style.width=w+"px";let x=rect.left+rect.width/2-w/2;x=Math.max(8,Math.min(innerWidth-w-8,x));
+ hlBar.style.visibility="hidden";hlBar.hidden=false;const h=hlBar.offsetHeight||60,jos=innerHeight-((innerWidth<=720)?80:8);
+ let y=rect.bottom+40;if(y+h>jos)y=rect.top-h-56;if(y<8)y=Math.max(8,Math.min(jos-h,rect.bottom+40));
+ hlBar.style.left=x+"px";hlBar.style.top=y+"px";hlBar.style.visibility=""}
+function hlAscunde(){hlBar.hidden=true;hlSel=null}
+function hlBtns(m){return `${Object.entries(HLC).map(([k,v])=>`<button type="button" data-hla="c:${k}" class="hlb hl-${k}${m&&m.c===k?" on":""}" aria-label="Evidențiază ${v.toLowerCase()}" title="${v}"></button>`).join("")}<button type="button" data-hla="u" class="hlt${m&&m.u?" on":""}" title="Subliniază"><u>S</u></button><button type="button" data-hla="n" class="hlt" title="Notă">✎</button>${m?`<button type="button" data-hla="x" class="hlt" title="Șterge marcajul">🗑</button>`:""}`}
+function hlDinSelectie(){
+ const sel=getSelection();if(!sel.rangeCount||sel.isCollapsed)return null;
+ const r=sel.getRangeAt(0),cn=r.commonAncestorContainer,el=cn.nodeType===1?cn:cn.parentNode;
+ const art=el.closest(".art[data-hk]");
+ if(!art||!$("#reader").contains(art)){const multe=$("#reader").contains(el)&&[...$("#reader").querySelectorAll(".art[data-hk]")].filter(x=>r.intersectsNode(x)).length>1;
+  return multe?{err:"Selectează textul dintr-un singur articol."}:null}
+ let s=-1,e=-1,pos=0;
+ for(const n of artNoduri(art)){
+  if(r.intersectsNode(n)){const x=n===r.startContainer?r.startOffset:0,y=n===r.endContainer?r.endOffset:n.data.length;
+   if(y>x){if(s<0)s=pos+x;e=pos+y}}
+  pos+=n.data.length}
+ if(s<0||e<=s)return null;
+ const t=artText(art);let q=t.slice(s,e);const l=q.length-q.trimStart().length;q=q.trim();s+=l;if(q.length<2)return null;
+ let i=0,k=-1;while((k=t.indexOf(q,k+1))>=0&&k<s)i++;
+ return {art,hk:art.dataset.hk,q,i,rect:r.getBoundingClientRect()};
+}
+function hlArata(){const x=hlDinSelectie();if(!x){if(!(hlSel&&hlSel.id)&&!hlBar.matches(":hover"))hlAscunde();return}
+ if(x.err){hlBar.innerHTML=`<span class="hlMsg">${esc(x.err)}</span>`;hlSel=null;hlPoz(getSelection().getRangeAt(0).getBoundingClientRect());return}
+ hlSel=x;hlBar.innerHTML=hlBtns(null);hlPoz(x.rect)}
+let hlT=0;
+document.addEventListener("selectionchange",()=>{if(!$("section[data-v=citeste]").classList.contains("on"))return;clearTimeout(hlT);hlT=setTimeout(hlArata,250)});
+hlBar.addEventListener("pointerdown",e=>e.preventDefault());
+function hlGaseste(hk,id){return (S.hl[hk]||[]).find(m=>m.id===id)}
+function hlRedesen(){const y=scrollY;renderReader();scrollTo(0,y)}
+hlBar.addEventListener("click",e=>{
+ const b=e.target.closest("[data-hla]");if(!b||!hlSel)return;const act=b.dataset.hla;
+ let m=hlSel.id?hlGaseste(hlSel.hk,hlSel.id):null;
+ if(!m){m={id:"h"+Date.now().toString(36),q:hlSel.q,i:hlSel.i,c:"",u:false,n:"",t:Date.now()};(S.hl[hlSel.hk]=S.hl[hlSel.hk]||[]).push(m)}
+ if(act.startsWith("c:")){const c=act.slice(2);m.c=(m.c===c&&hlSel.id)?"":c}
+ else if(act==="u")m.u=!m.u;
+ else if(act==="n"){const v=prompt("Notă la textul marcat:",m.n||"");if(v!==null)m.n=v.trim()}
+ else if(act==="x"){S.hl[hlSel.hk]=S.hl[hlSel.hk].filter(z=>z.id!==m.id)}
+ if(act!=="x"&&!m.c&&!m.u&&!m.n)S.hl[hlSel.hk]=S.hl[hlSel.hk].filter(z=>z.id!==m.id);
+ if(S.hl[hlSel.hk]&&!S.hl[hlSel.hk].length)delete S.hl[hlSel.hk];
+ save();getSelection().removeAllRanges();hlAscunde();hlRedesen();
+});
+$("#reader").addEventListener("click",e=>{const sp=e.target.closest(".hl[data-hid]");if(!sp||!getSelection().isCollapsed)return;
+ const hk=sp.closest(".art").dataset.hk,m=hlGaseste(hk,sp.dataset.hid);if(!m)return;
+ hlSel={hk,id:m.id};hlBar.innerHTML=(m.n?`<div class="hlNota">${esc(m.n)}</div>`:"")+hlBtns(m);hlPoz(sp.getBoundingClientRect())});
+document.addEventListener("pointerdown",e=>{if(!hlBar.hidden&&!hlBar.contains(e.target)&&!e.target.closest(".hl"))setTimeout(()=>{if(getSelection().isCollapsed)hlAscunde()},10)});
+addEventListener("scroll",()=>{if(!hlBar.hidden&&hlSel&&hlSel.id)hlAscunde()},{passive:true});
+function renderMarcaje(){
+ const el=$("#marcList");const keys=Object.keys(S.hl).filter(k=>S.hl[k].length);
+ if(!keys.length){el.innerHTML='<div class="box">Nu ai încă marcaje. În <a href="#citeste">Citește</a>, selectează cuvinte sau fraze din textul unui articol: apare o bară cu evidențiere (galben, verde, roz), subliniere și notă.</div>';return}
+ const ord=d=>{const i=(POST.ordine||[]).indexOf(d);return i<0?99:i};
+ keys.sort((x,y)=>{const [a1,b1]=x.split("|"),[a2,b2]=y.split("|");return ord(a1)-ord(a2)||a1.localeCompare(a2)||parseInt(b1)-parseInt(b2)});
+ const tot=keys.reduce((s,k)=>s+S.hl[k].length,0);
+ let h=`<p class="muted">${tot} ${tot===1?"marcaj":"marcaje"} în ${keys.length} ${keys.length===1?"articol":"articole"}.</p>`,docAnt="";
+ for(const k of keys){const [doc,n]=k.split("|");
+  if(doc!==docAnt){h+=`<h2 style="margin-top:22px">${esc(numeDoc(doc))}</h2>`;docAnt=doc}
+  h+=`<div class="box marc"><a href="#citeste" data-goto="${esc(k)}"><b>Art. ${supN(n)}</b></a>${S.hl[k].map(m=>`<p><span class="hl${m.c?" hl-"+m.c:""}${m.u?" hl-u":""}">${esc(m.q)}</span>${m.n?`<br><span class="muted">✎ ${esc(m.n)}</span>`:""}</p>`).join("")}</div>`}
+ el.innerHTML=h;
+}
 
 /* ---------- raportare probleme: deschide o raportare nouă pe GitHub, cu contextul completat ---------- */
 (function(){

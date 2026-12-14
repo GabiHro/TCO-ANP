@@ -113,6 +113,7 @@ textarea{min-height:90px}
 @media(max-width:560px){.posturi a small{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<link rel="stylesheet" href="ui.css">
 </head>
 <body>
 <header><div class="wrap"><div class="posturi" role="navigation" aria-label="Postul pentru care înveți">
@@ -133,6 +134,7 @@ textarea{min-height:90px}
   <div class="box"><div class="lbl">Grile rezolvate corect (ultima încercare)</div><div class="big" id="cd3">–</div></div>
  </div>
  <div class="box" id="azi" style="margin-bottom:22px"></div>
+ <div class="tiles" id="tiles"></div>
  <div class="box" id="comunBox" style="margin-bottom:22px"></div>
  <div class="row" style="margin-bottom:18px"><button id="sesiune" class="ghost">10 grile rapide</button><span class="muted" id="sesInfo"></span></div>
  <h2>Catalogul tău de studiu</h2>
@@ -258,6 +260,12 @@ textarea{min-height:90px}
  </div>
 </section>
 
+<section data-v="marcaje">
+ <h1>Evidențierile mele</h1>
+ <p class="lede">Tot ce ai evidențiat, subliniat sau notat în textele de lege. Apasă pe un marcaj ca să deschizi articolul.</p>
+ <div id="marcList"></div>
+</section>
+
 <section data-v="carduri">
  <h1>Flashcarduri</h1>
  <p class="lede">Repetiție spațiată: cardurile pe care le știi revin rar, cele grele revin mâine. „Articole” îți cere să-ți amintești conținutul unui articol; „Completare” ascunde un termen sau un număr din text.</p>
@@ -336,6 +344,7 @@ document.addEventListener("click",e=>{const a=e.target.closest(".posturi a[data-
 <script src="date/psiho-banca-frustrare.js"></script>
 <script src="date/subiecte-oficiale.js"></script>
 <script src="date/subiecte-oficiale-text.js"></script>
+<script src="date/estimare-proba.js"></script>
 <script src="psiho.js"></script>
 <script src="app.js"></script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
