@@ -191,12 +191,12 @@ function renderReader(){
  const s=SURSE.find(x=>x.id===cur), q=$("#q").value.trim();
  $("#docWarn").innerHTML=s&&s.st!=="ok"?`<div class="warnbox"><b>${(POST.eticheteStare||{bad:"Lipsește din dosar",warn:"Incomplet în dosar"})[s.st]}:</b> ${esc(s.obs)} Text oficial: <a href="https://legislatie.just.ro/">legislatie.just.ro</a>.</div>`:"";
  const R=REZ.find(r=>r.id===cur);
- if(R){$("#q").disabled=true;$("#reader").innerHTML=`<h2>${esc(R.titlu)}</h2><p class="muted">${esc(R.nota)}</p>`+R.sectiuni.map((x,i)=>`<div class="hd">${esc(x.h)}</div><ul>${x.p.map(p=>`<li>${esc(p)}</li>`).join("")}</ul><label class="chk" id="a-${R.id}-${i}"><input type="checkbox" data-ped="${R.id}:${i}" ${S.ped[R.id+":"+i]?"checked":""}><span>Am citit capitolul în carte</span></label>`).join("");return}
+ if(R){$("#q").disabled=true;$("#reader").innerHTML=`<h2>${esc(R.titlu)}</h2><p class="muted">${esc(R.nota)}</p>`+dlBox(R.id)+R.sectiuni.map((x,i)=>`<div class="hd">${esc(x.h)}</div><ul>${x.p.map(p=>`<li>${esc(p)}</li>`).join("")}</ul><label class="chk" id="a-${R.id}-${i}"><input type="checkbox" data-ped="${R.id}:${i}" ${S.ped[R.id+":"+i]?"checked":""}><span>Am citit capitolul în carte</span></label>`).join("");return}
  $("#q").disabled=false;
  const d=docById(cur);if(!d){$("#reader").innerHTML="";return}
  const m=q.match(/^art\.?\s*(\d+)/i);
  let out=`<h2>${esc(d.titlu)}</h2>`, n=0, total=arts(d).length, citite=arts(d).filter(a=>S.read[artId(d.id,a.n)]).length;
- out+=`<p class="muted">${citite} din ${total} articole bifate ca citite. <span class="muted">Fișier: ${esc(d.fisier)}</span></p>`;
+ out+=`<p class="muted">${citite} din ${total} articole bifate ca citite. <span class="muted">Fișier: ${esc(d.fisier)}</span></p>`+dlBox(d.id);
  for(const b of d.b){
   const fm=$("#qMarc").checked||($("#qCom")&&$("#qCom").checked);
   if(b.t==="h"){if(!q&&!fm)out+=`<div class="hd">${esc(b.k)} ${esc(b.n)} – ${esc(b.x)}</div>`;continue}
@@ -994,6 +994,151 @@ function renderMarcaje(){
   h+=`<div class="box marc"><a href="#citeste" data-goto="${esc(k)}"><b>Art. ${supN(n)}</b></a>${S.hl[k].map(m=>`<p><span class="hl${m.c?" hl-"+m.c:""}${m.u?" hl-u":""}">${esc(m.q)}</span>${m.n?`<br><span class="muted">✎ ${esc(m.n)}</span>`:""}</p>`).join("")}</div>`}
  el.innerHTML=h;
 }
+
+
+/* ---------- bibliografie descărcabilă: document de învățat (PDF prin „Salvează ca PDF” sau fișier HTML), cu sau fără marcaje ---------- */
+const TERMEN=/((?:\b\d+(?:[.,]\d+)?|\b(?:o|un|una|două|doi|trei|patru|cinci|șase|șapte|opt|nouă|zece|cincisprezece|douăzeci|treizeci))\s+(?:de\s+)?(?:zile(?:\s+lucrătoare|\s+calendaristice)?|zi(?:\s+lucrătoare)?|ore|oră|luni|lună|ani|an|săptămâni|săptămână|minute|lei)(?![\wăâîșțşţ]))/gi;
+const TCSS=`.tDoc{font:11.5pt/1.55 Georgia,"Times New Roman",serif;color:#161310;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;
+ --hlg:#f7dc6f;--hlv:#b9e2b0;--hlr:#f4bfcf}
+.tDoc *{box-sizing:border-box}
+.tDoc h1,.tDoc h2,.tDoc h3,.tDoc h4{font-family:"Helvetica Neue",Arial,sans-serif;color:#161310;margin:0}
+.tDoc .tCov{break-after:page;padding-top:30mm}
+.tDoc .tCov .tPost{font:600 11pt Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#5b5346}
+.tDoc .tCov h1{font-size:26pt;line-height:1.15;margin:8px 0 18px}
+.tDoc .tCov p{margin:0 0 8px}
+.tDoc .tBox{border:1px solid #cfc6b4;border-radius:6px;padding:10px 14px;margin:14px 0}
+.tDoc .tBox h2{font-size:12pt;margin:0 0 6px}
+.tDoc .tBox ul{margin:4px 0 0;padding-left:18px}
+.tDoc .tToc{break-after:page}
+.tDoc .tToc h2,.tDoc .tSec>h2{font-size:18pt;margin:0 0 12px}
+.tDoc .tToc ol{list-style:none;padding:0;margin:0}
+.tDoc .tToc li{display:flex;gap:10px;justify-content:space-between;border-bottom:1px dotted #bbb;padding:5px 0}
+.tDoc .tToc li.l2{padding-left:18px;font-size:10.5pt}
+.tDoc .tToc li span:last-child{white-space:nowrap;color:#5b5346}
+.tDoc .tH{font-size:14pt;margin:22px 0 8px;padding-top:6px;border-top:2px solid #161310;break-after:avoid}
+.tDoc .tH.l2{font-size:12pt;border-top:1px solid #8a8070}
+.tDoc .tH small{display:block;font-weight:400;font-size:.85em;color:#3b352c}
+.tDoc .tX{font-size:10pt;color:#5b5346;font-style:italic}
+.tDoc .tA{margin:0 0 14px;padding:10px 0 0;border-top:1px solid #e2dccf}
+.tDoc .tA h4{font-size:12.5pt;display:flex;gap:10px;align-items:baseline;break-after:avoid;margin-bottom:4px}
+.tDoc .tA h4 .nr{font-size:15pt;white-space:nowrap}
+.tDoc .tA h4 .ti{flex:1}
+.tDoc .tA h4 .ck{font:400 10pt Arial,sans-serif;white-space:nowrap;color:#5b5346}
+.tDoc .tTags{margin:0 0 4px}
+.tDoc .tg{display:inline-block;font:600 8pt Arial,sans-serif;text-transform:uppercase;letter-spacing:.04em;border:1px solid currentColor;border-radius:3px;padding:0 5px;margin-right:5px}
+.tDoc .tg.s{color:#a9432f}.tDoc .tg.e{color:#7a5a00}.tDoc .tg.c{color:#2e6b3a}.tDoc .tg.y{color:#2e5a72}
+.tDoc .tA p{margin:3px 0;orphans:3;widows:3}
+.tDoc .tA p.alin{margin-top:6px}
+.tDoc .tA p.lit{padding-left:22px;text-indent:-16px;margin:1px 0 1px 8px}
+.tDoc .tA p.nota{font-size:9.5pt;color:#5b5346}
+.tDoc .tm{font-weight:700}
+.tDoc .hl{border-radius:2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.tDoc .hl-g{background:var(--hlg)}.tDoc .hl-v{background:var(--hlv)}.tDoc .hl-r{background:var(--hlr)}
+.tDoc .hl-u{text-decoration:underline;text-decoration-color:#a9432f;text-decoration-thickness:1.5px;text-underline-offset:2px}
+.tDoc .hl-n::after{content:"✎";font-size:.7em;vertical-align:super;margin-left:1px}
+.tDoc .tNote{border-left:3px solid #2e5a72;background:#f3f0e8;padding:6px 10px;margin:6px 0 0;font-size:10pt;break-inside:avoid}
+.tDoc .tNote div+div{margin-top:4px}
+.tDoc .tMarc{break-after:page}
+.tDoc .tMarc h2{font-size:18pt;margin:0 0 10px}
+.tDoc .tMarc .r{margin:0 0 8px;break-inside:avoid}
+.tDoc .tMarc .r b{font-family:Arial,sans-serif;font-size:9.5pt;color:#5b5346;display:block}
+.tDoc .tSec{break-before:page}
+.tDoc table{width:100%;border-collapse:collapse;font-size:10pt}
+.tDoc th,.tDoc td{text-align:left;vertical-align:top;border-bottom:1px solid #ddd5c5;padding:4px 6px}
+.tDoc th{font-family:Arial,sans-serif;font-size:9pt;color:#5b5346}
+.tDoc td.n{white-space:nowrap}
+.tDoc .tEnu{margin:0 0 10px;break-inside:avoid}
+.tDoc .tEnu b{font-family:Arial,sans-serif}
+.tDoc .tEnu ol{margin:2px 0 0;padding-left:20px;list-style:none}
+.tDoc .tDocSep{break-before:page}
+.tDoc .tRez h3{font-size:13pt;margin:16px 0 6px;break-after:avoid}
+.tDoc .tRez ul{margin:0 0 8px;padding-left:20px}
+.tDoc a{color:inherit}`;
+(()=>{const st=document.createElement("style");st.id="tiparCss";st.textContent=TCSS+`
+#tipar{display:none}
+@media print{body.tipar>*:not(#tipar){display:none!important}body.tipar #tipar{display:block}body.tipar{background:#fff!important}
+ @page{size:A4;margin:16mm 40mm 16mm 16mm}}`;document.head.appendChild(st)})();
+const numePost=()=>(document.querySelector('.posturi a[aria-current] span')?.childNodes[0]?.textContent||document.title).trim();
+const azi=()=>new Date().toLocaleDateString("ro-RO",{day:"2-digit",month:"2-digit",year:"numeric"});
+function bold(t){return esc(t).replace(TERMEN,'<b class="tm">$1</b>')}
+function ctxTermen(p,i,len){let a=Math.max(0,i-70),b=Math.min(p.length,i+len+70);a=p.lastIndexOf(" ",a)+1;const e=p.indexOf(" ",b);b=e<0?p.length:e;return (a>0?"…":"")+p.slice(a,b).trim()+(b<p.length?"…":"")}
+function marcajeDoc(id){return Object.keys(S.hl).filter(k=>k.split("|")[0]===id&&S.hl[k].length).sort((x,y)=>parseInt(x.split("|")[1])-parseInt(y.split("|")[1]))}
+/* un act normativ → HTML; marcajele se aplică după, pe DOM (hlApply), pe același text ca în Citește */
+function docTipar(d,marc,inTot){
+ const s=SURSE.find(x=>x.id===d.id)||{},arts=d.b.filter(b=>b.t==="a"),toc=[],enu=[],ter=[];let body="",hi=0;
+ for(const b of d.b){
+  if(b.t==="h"){const l2=!/^(TITLUL|PARTEA|CARTEA)/i.test(b.k),id=`t-${d.id}-${hi++}`;toc.push({t:`${b.k} ${b.n}`,x:b.x,id,l2,a:null,z:null});
+   body+=`<h3 class="tH${l2?" l2":""}" id="${id}">${esc(b.k)} ${esc(b.n)}<small>${esc(b.x)}</small></h3>`;continue}
+  if(b.t==="x"){body+=`<p class="tX">${esc(b.x)}</p>`;continue}
+  if(b.t!=="a")continue;
+  const t=toc[toc.length-1];if(t){if(!t.a)t.a=b.n;t.z=b.n}
+  const key=d.id+":"+b.n,hk=d.id+"|"+b.n,lits=b.p.filter(p=>LIT.test(p)),sub=EXART.has(key),en=lits.length>=3,com=COM.has(key),rd=!!S.read[artId(d.id,b.n)];
+  if(en)enu.push({n:b.n,ti:b.ti,l:lits.map(p=>{const m=p.match(/^([a-zăâîșțşţ]\))\s*(.*)$/);const r=m?m[2]:p;return [m?m[1]:"",r.length>110?r.slice(0,r.lastIndexOf(" ",105))+" …":r]})});
+  let ps="";
+  for(const p of b.p){
+   if(p.startsWith("§")){ps+=`<p class="nota">${esc(p.slice(1))}</p>`;continue}
+   TERMEN.lastIndex=0;let m;while((m=TERMEN.exec(p)))ter.push({n:b.n,t:m[1],c:ctxTermen(p,m.index,m[1].length)});
+   ps+=`<p class="${LIT.test(p)?"lit":/^\(\d/.test(p)?"alin":""}">${bold(p)}</p>`}
+  const tags=(sub?'<span class="tg s">picat la examen</span>':"")+(en?'<span class="tg e">enumerare</span>':"")+(com?'<span class="tg c">comun</span>':"")+(b.y?`<span class="tg y">${esc(b.y)}</span>`:"");
+  const note=marc?(S.hl[hk]||[]).filter(x=>x.n):[];
+  body+=`<section class="tA art" data-hk="${esc(hk)}"><h4><span class="nr">Art. ${supN(b.n)}</span><span class="ti">${esc(b.ti||"")}</span><span class="ck">${rd?"☑":"☐"} citit</span></h4>${tags?`<div class="tTags">${tags}</div>`:""}${ps}${note.length?`<div class="tNote">${note.map(x=>`<div><b>✎ Nota mea</b> la „${esc(x.q.length>80?x.q.slice(0,78)+"…":x.q)}”: ${esc(x.n)}</div>`).join("")}</div>`:""}</section>`;
+ }
+ const nSub=arts.filter(b=>EXART.has(d.id+":"+b.n)).length;
+ let h=`<div class="${inTot?"tDocSep ":""}tOne">`;
+ h+=`<section class="tCov"><div class="tPost">${esc(numePost())} · bibliografie de concurs</div><h1>${esc(d.titlu)}</h1>
+ ${s.cer?`<p><b>Ce se cere în anunț:</b> ${esc(s.cer)}</p>`:""}
+ <p>${arts.length} articole${nSub?` · ${nSub} au picat la examenele anterioare`:""} · ${enu.length} enumerări · document generat pe ${azi()}${marc?" · <b>cu marcajele mele</b>":""}</p>
+ <p style="font-size:10pt">Textul: forma actualizată din aplicație${d.fisier&&/^https?:/.test(d.fisier)?` (sursa: ${esc(d.fisier)})`:""}${s.obs?`. ${esc(s.obs)}`:""}</p>
+ <div class="tBox"><h2>Cum înveți din el</h2><ul><li>Citește un titlu sau un capitol odată; bifează „☐ citit” la fiecare articol.</li><li>Articolele <span class="tg s">picat la examen</span> au fost cerute la examenele anterioare: învață-le primele.</li><li>Cele cu <span class="tg e">enumerare</span> se pretează la „Enumerați…”: la final ai lista lor, pentru repetat.</li><li><b>Termenele și cifrele</b> sunt îngroșate; la final ai fișa lor, cu articolul.</li><li>Marginea din dreapta e pentru notițele tale.</li></ul></div></section>`;
+ if(marc){const ks=marcajeDoc(d.id),tot=ks.reduce((x,k)=>x+S.hl[k].length,0);
+  h+=`<section class="tMarc"><h2>Ce am marcat</h2>${tot?`<p>${tot} ${tot===1?"marcaj":"marcaje"} în ${ks.length} ${ks.length===1?"articol":"articole"}.</p>`+ks.map(k=>S.hl[k].map(x=>`<div class="r"><b>Art. ${supN(k.split("|")[1])}</b><span class="hl${x.c?" hl-"+x.c:""}${x.u?" hl-u":""}">${esc(x.q)}</span>${x.n?`<div>✎ ${esc(x.n)}</div>`:""}</div>`).join("")).join(""):"<p>Nu ai încă marcaje în acest act. În aplicație, la Citește, selectează textul unui articol ca să-l evidențiezi, subliniezi sau să adaugi o notă.</p>"}</section>`}
+ if(toc.length>1)h+=`<section class="tToc"><h2>Cuprins</h2><ol>${toc.map(t=>`<li class="${t.l2?"l2":""}"><span>${esc(t.t)} – ${esc(t.x)}</span><span>${t.a?`art. ${supN(t.a)}${t.z!==t.a?"–"+supN(t.z):""}`:""}</span></li>`).join("")}</ol></section>`;
+ h+=`<section class="tBody"><h2 style="font-size:18pt;margin:0 0 6px">${esc(d.scurt||d.titlu)}</h2>${body}</section>`;
+ if(ter.length||enu.length){h+=`<section class="tSec"><h2>Fișă de recapitulare – ${esc(d.scurt||d.titlu)}</h2>`;
+  if(ter.length){const vaz=new Set();h+=`<h3 style="font-size:13pt;margin:6px 0">Termene și cifre</h3><table><thead><tr><th>Art.</th><th>Termenul</th><th>În text</th></tr></thead><tbody>${ter.filter(x=>{const k=x.n+"|"+x.c;if(vaz.has(k))return false;vaz.add(k);return true}).map(x=>`<tr><td class="n">${supN(x.n)}</td><td class="n"><b>${esc(x.t)}</b></td><td>${esc(x.c)}</td></tr>`).join("")}</tbody></table>`}
+  if(enu.length)h+=`<h3 style="font-size:13pt;margin:16px 0 6px">Enumerări de știut</h3>${enu.map(x=>`<div class="tEnu"><b>Art. ${supN(x.n)}${x.ti?" – "+esc(x.ti):""}</b> <span style="color:#5b5346">(${x.l.length} elemente)</span><ol>${x.l.map(([l,t])=>`<li>${esc(l)} ${esc(t)}</li>`).join("")}</ol></div>`).join("")}`;
+  h+=`</section>`}
+ return h+`</div>`;
+}
+function rezTipar(R,inTot){
+ return `<div class="${inTot?"tDocSep ":""}tOne"><section class="tCov"><div class="tPost">${esc(numePost())} · bibliografie de concurs</div><h1>${esc(R.titlu)}</h1><p>${esc(R.nota||"")}</p><p>Rezumat pe capitole, făcut pentru aplicație · document generat pe ${azi()}</p></section>
+ <section class="tRez">${R.sectiuni.map((x,i)=>`<h3>${S.ped[R.id+":"+i]?"☑":"☐"} ${esc(x.h)}</h3><ul>${x.p.map(p=>`<li>${bold(p)}</li>`).join("")}</ul>`).join("")}</section></div>`;
+}
+function construiesteTipar(ce,marc){
+ const docs=ce==="tot"?[...LEGI.docs].sort((a,b)=>{const o=POST.ordine||[],i=o.indexOf(a.id),j=o.indexOf(b.id);return (i<0?99:i)-(j<0?99:j)}):LEGI.docs.filter(d=>d.id===ce);
+ const rez=ce==="tot"?REZ:REZ.filter(r=>r.id===ce);
+ let h=`<div class="tDoc">`,first=true;
+ for(const d of docs){h+=docTipar(d,marc,!first);first=false}
+ for(const r of rez){h+=rezTipar(r,!first);first=false}
+ h+=`</div>`;
+ const box=document.createElement("div");box.innerHTML=h;if(marc)hlApply(box);
+ const d1=docs[0]||{},r1=rez[0]||{};
+ const nume=(ce==="tot"?`Bibliografie ${numePost()}`:(d1.scurt||r1.titlu||d1.titlu||"Document"))+(marc?" – cu marcajele mele":"")+" – de învățat";
+ return {box,nume:nume.replace(/[\/\\:*?"<>|]+/g,"-").replace(/\s+/g," ").trim()};
+}
+function tipareste(ce,marc){
+ const {box,nume}=construiesteTipar(ce,marc);let t=$("#tipar");if(!t){t=document.createElement("div");t.id="tipar";document.body.appendChild(t)}
+ t.replaceChildren(...box.childNodes);document.body.classList.add("tipar");const dt=document.title;document.title=nume;
+ const fin=()=>{document.body.classList.remove("tipar");t.replaceChildren();document.title=dt;removeEventListener("afterprint",fin)};
+ addEventListener("afterprint",fin);
+ setTimeout(()=>{try{window.print()}catch(e){fin();descarcaHtml(ce,marc)}},60);
+}
+function descarcaHtml(ce,marc){
+ const {box,nume}=construiesteTipar(ce,marc);
+ const full=`<!DOCTYPE html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(nume)}</title><style>${TCSS}
+body{margin:0;background:#fff}.tDoc{max-width:820px;margin:0 auto;padding:20px 18px 60px}.tDoc .tCov{padding-top:10px}
+@media print{.tDoc{padding:0;max-width:none}@page{size:A4;margin:16mm 40mm 16mm 16mm}}</style></head><body>${box.innerHTML}</body></html>`;
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([full],{type:"text/html;charset=utf-8"}));a.download=nume+".html";document.body.appendChild(a);a.click();
+ setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+}
+function dlBox(id){
+ const nM=id==="tot"?Object.values(S.hl).reduce((x,l)=>x+l.length,0):marcajeDoc(id).reduce((x,k)=>x+S.hl[k].length,0),rez=REZ.some(r=>r.id===id);
+ return `<div class="dlBox"><div class="row"><b>Descarcă${id==="tot"?" toată bibliografia":" acest document"}:</b></div><div class="row"><button type="button" data-dl="${esc(id)}" data-dlm="0">⬇ PDF de învățat</button>${rez?"":`<button type="button" class="ghost" data-dl="${esc(id)}" data-dlm="1">⬇ PDF cu marcajele mele${nM?` (${nM})`:""}</button>`}</div><p class="muted">Se deschide fereastra de printare: la „Imprimantă” alege <b>Salvează ca PDF</b>. Nu merge? <a href="#" data-dlh="${esc(id)}" data-dlm="0">descarcă fișierul</a>${rez?"":` · <a href="#" data-dlh="${esc(id)}" data-dlm="1">cu marcajele mele</a>`} (se deschide în browser, se poate printa).</p>${id==="tot"?"":`<div class="row dlTot"><b>Toată bibliografia, într-un singur PDF:</b><button type="button" class="ghost" data-dl="tot" data-dlm="0">⬇ PDF</button><button type="button" class="ghost" data-dl="tot" data-dlm="1">⬇ cu marcajele mele</button></div>`}</div>`;
+}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("[data-dl]");if(b){e.preventDefault();tipareste(b.dataset.dl,b.dataset.dlm==="1");return}
+ const h=e.target.closest("[data-dlh]");if(h){e.preventDefault();descarcaHtml(h.dataset.dlh,h.dataset.dlm==="1")}
+});
 
 /* ---------- raportare probleme: deschide o raportare nouă pe GitHub, cu contextul completat ---------- */
 (function(){
