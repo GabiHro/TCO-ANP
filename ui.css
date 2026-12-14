@@ -111,3 +111,39 @@ main{overflow-wrap:break-word}
 .dlBox p{margin:6px 0 0;font-size:14px}
 .dlBox .dlTot{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
 @media print{html{background:#fff!important}}
+
+/* text aliniat stânga-dreapta, cu despărțire în silabe (titlurile rămân aliniate la stânga) */
+#reader .art p,#reader li,.lede,.box p,.exp,.spCaz,.sinBox p,.sinBox li{text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+#reader h2,#reader h4,.hd{text-align:left;hyphens:none}
+
+/* sinteze */
+.sinTog{display:inline-flex;gap:4px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:4px;margin:4px 0 10px;flex-wrap:wrap}
+.sinTog button{border:0;background:transparent;color:var(--ink);border-radius:999px;min-height:40px;padding:6px 16px;font-weight:600;box-shadow:none}
+.sinTog button.on{background:var(--blue);color:var(--paper)}
+.sinEnd{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:20px 0}
+.sinEnd button{margin-top:10px;display:block}
+#reader .tSin{max-width:70ch}
+#reader .tSin .sTit{margin:6px 0 2px}
+#reader .tSin .sSub{color:var(--mute);font-size:15px;margin:2px 0 10px}
+#reader .tSin h3{font-size:20px;margin:26px 0 10px;padding-top:10px;border-top:2px solid var(--line)}
+#reader .tSin h4{font-size:17px;margin:16px 0 6px}
+#reader .tSin p,#reader .tSin li{line-height:1.7}
+#reader .tSin .sArt{color:var(--mute);font-size:.88em}
+#reader .tSin .sArt a,#reader .tSin a[data-sart]{color:var(--blue)}
+#reader .tSin .sScroll{overflow-x:auto}
+#reader .tSin .sTab{width:100%;border-collapse:collapse;font-size:15px;margin:6px 0 10px}
+#reader .tSin .sTab th,#reader .tSin .sTab td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:6px 8px}
+#reader .tSin .sTab th{color:var(--mute);font-weight:600;font-size:13.5px}
+#reader .tSin td.n{white-space:nowrap}
+#reader .tSin .sEx{background:var(--paper);border-left:3px solid var(--blue);border-radius:0 10px 10px 0;padding:8px 12px;margin:10px 0}
+#reader .tSin .sCap li::marker{content:"⚠  "}
+#reader .tSin .sEnu{background:var(--paper);border-radius:10px;padding:8px 12px;margin:8px 0}
+#reader .tSin .sMn{font-style:italic;color:var(--mute)}
+#reader .tSin .sCnt{font-size:14px;color:var(--mute);font-weight:400}
+#reader .tSin .sQ{background:var(--paper);border-radius:10px;padding:10px 12px;margin:6px 0}
+#reader .tSin .sQ summary{cursor:pointer;font-weight:600}
+#reader .tSin .sQ p{margin:8px 0 0}
+#reader .art.flash{outline:3px solid var(--blue);outline-offset:4px;border-radius:6px;transition:outline-color 1.5s}
+@media (max-width:720px){#reader .tSin .sTab{font-size:14px}#reader .tSin td.n{white-space:normal}}
+#reader .tSin .sTab{display:block;overflow-x:auto;max-width:100%}
+#reader .tSin .sTab td.n{white-space:normal;min-width:5.5em}
