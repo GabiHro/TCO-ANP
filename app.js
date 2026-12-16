@@ -228,12 +228,12 @@ function caietTipar(){
  const n3=Object.values(CA.stele).filter(v=>v===3).length,n2=Object.values(CA.stele).filter(v=>v===2).length;
  let h=`<div class="tDoc tCaiet"><section class="tCov"><div class="tPost">${esc(numePost())} · caiet de învățat</div><h1>Caietul de învățat</h1>
  <p>Esențialul din bibliografie, explicat pe înțeles, cu loc de scris. Generat pe ${azi()}.</p>
- <p>${n3} articole ★★★ și ${n2} articole ★★ · ${CA.teme.length} teme · ${CA.scheme.length} scheme · ${CA.glosar.length} termeni în glosar · ${CA.harti.length} hărți de idei din cărți</p>
+ <p>${n3} articole ★★★ și ${n2} articole ★★ · ${CA.teme.length} teme · ${CA.scheme.length} scheme · ${CA.glosar.length} termeni în glosar${CA.harti.length?` · ${CA.harti.length} hărți de idei din cărți`:""}</p>
  <div class="tBox"><h2>Cum folosești caietul</h2><ul>
  <li><span class="stea">★★★</span> = foarte important (se cere des, a picat la examen); <span class="stea">★★☆</span> = important. Articolele cu o stea (<span class="stea">★☆☆</span>) nu sunt în caiet, ci doar în bibliografia integrală.</li>
- <li>Începe cu <b>temele</b>: vezi cum se leagă legea, HG-ul și regulamentul. Apoi învață articolele, act cu act.</li>
+ <li>Începe cu <b>temele</b>: vezi cum se leagă actele între ele (legea, hotărârea de guvern, regulamentul sau codul). Apoi învață articolele, act cu act.</li>
  <li>La articolele cu trei stele ai textul integral și explicația; la cele cu două stele ai explicația (textul lor e în bibliografia integrală, la Descarcă). Citește, închide și <b>rescrie cu cuvintele tale</b> pe liniile de dedesubt.</li>
- <li>La <b>scheme</b>, acoperă desenul și redesenează-l din memorie în chenarul gol. La fel la hărțile de idei.</li>
+ <li>La <b>scheme</b>, acoperă desenul și redesenează-l din memorie în chenarul gol.${CA.harti.length?" La fel la hărțile de idei.":""}</li>
  <li>Întrebările de la teme au răspunsurile la sfârșitul caietului. Răspunde întâi în scris.</li>
  <li>Marginea din dreapta e pentru notițe scurte.</li></ul></div></section>`;
  h+=`<section class="tToc"><h2>Cuprins</h2><ol><li><span>Situația mea</span></li><li><span>Teme</span></li>${CA.teme.map((t,i)=>`<li class="l2"><span>${i+1}. ${esc(t.titlu)}</span></li>`).join("")}<li><span>Articolele ★★★ și ★★</span></li>${ord.map(d=>`<li class="l2"><span>${esc(d.titlu)}</span></li>`).join("")}<li><span>Scheme de proceduri</span></li>${CA.scheme.map(s=>`<li class="l2"><span>${esc(s.titlu)}</span></li>`).join("")}<li><span>Glosar</span></li><li><span>Hărți de idei din cărți</span></li><li><span>Răspunsuri la întrebările de la teme</span></li></ol></section>`;
