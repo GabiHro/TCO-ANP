@@ -178,3 +178,24 @@ main{overflow-wrap:break-word}
 .cGl dt{font-weight:700}.cGl dd{margin:2px 0 0}
 a.btnl{display:inline-block;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;margin:0 6px 6px 0}
 @media(max-width:720px){.cRam{grid-template-columns:1fr}}
+
+/* evidențierile profesorului */
+.acc-b{font-weight:700;color:#14347a}.acc-u{text-decoration:underline;text-decoration-color:#7b2cbf;text-decoration-thickness:2px;text-underline-offset:3px}
+.acc-m{background:#ffd49a;border-radius:2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+:root[data-tema=seara] .acc-b{color:#a9c4ff}:root[data-tema=seara] .acc-u{text-decoration-color:#c79bff}:root[data-tema=seara] .acc-m{background:rgba(255,170,70,.32)}
+/* lecțiile */
+.lec .lNr{font:700 13px Lexend,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--blue)}
+.lec h2{margin-top:2px}.lec h3{margin:22px 0 6px;color:var(--blue)}
+.lec .lSec p,.lec .lEx,.lec .lCap li,.lec .lPs li{text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+.lObj,.lCap,.lPs,.lEx{border-radius:10px;padding:10px 14px;margin:12px 0}
+.lObj{border:1.5px solid var(--blue);background:var(--blue2)}.lObj ul,.lCap ul,.lPs ul{margin:4px 0 0;padding-left:20px}
+.lEx{border-left:4px solid #2f7d4f;background:rgba(47,125,79,.09)}
+.lCap{border:1.5px solid #b3261e;background:rgba(179,38,30,.07)}.lCap>b{color:#b3261e}
+.lPs{border:1.5px solid #7b2cbf;background:rgba(123,44,191,.07)}.lPs>b{color:#7b2cbf}
+:root[data-tema=seara] .lCap>b{color:#ff8a80}:root[data-tema=seara] .lPs>b{color:#c79bff}
+.lTab{border-collapse:collapse;width:100%;font-size:15px}.lTab th,.lTab td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}.lTab th{background:var(--blue2)}
+.lGr{padding-left:22px}.lGr>li{margin:10px 0}.lGr p{margin:0}.lOpt{margin:4px 0;padding-left:22px}
+.lQ,.lSp{margin:16px 0}.lCer{padding-left:22px}.lRefs{font-size:14px;color:var(--mute)}
+.lLst{list-style:none;padding:0}.lLst li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}.lLst li a{flex:1 1 260px}.lLst .muted{font-size:13px;flex:1 1 100%;padding-left:34px}
+.lNav{justify-content:space-between;margin:8px 0}
+.lec .lRef{color:var(--mute);font-size:.92em}.lec .lRef a{color:inherit}

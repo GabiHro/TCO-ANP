@@ -143,7 +143,7 @@ textarea{min-height:90px}
  <h2>Catalogul tău de studiu</h2>
  <div class="scroll"><table class="stack" id="catalog"><thead><tr><th>Sursa din bibliografie</th><th>Citit</th><th>Flashcarduri știute</th><th>Grile corecte</th><th>În dosar</th></tr></thead><tbody></tbody></table></div>
  <h2>Progresul tău pe mai multe dispozitive</h2>
- <div class="box" id="caietAcasa"><h3 style="margin-top:0">Caietul de învățat</h3><p style="margin:6px 0">Esențialul din bibliografie, de tipărit: articolele ★★★ și ★★ explicate pe înțeles, temele (lege → HG → regulament), schemele procedurilor, glosarul, hărți din cărți, articolele la care greșești și <b>loc de scris</b> la fiecare lucru important.</p><div class="row"><button type="button" data-dl="caiet" data-dlm="0">⬇ Caietul (PDF)</button><a href="#citeste" data-open="TEME">Teme</a> · <a href="#citeste" data-open="SCHEME">Scheme</a> · <a href="#citeste" data-open="GLOSAR">Glosar</a></div></div>
+ <div class="box" id="caietAcasa"><h3 style="margin-top:0">Caietul de învățat</h3><p style="margin:6px 0">Esențialul din bibliografie, de tipărit: articolele ★★★ și ★★ explicate pe înțeles, temele (lege → HG → regulament), schemele procedurilor, glosarul, hărți din cărți, articolele la care greșești și <b>loc de scris</b> la fiecare lucru important.</p><div class="row"><button type="button" data-dl="caiet" data-dlm="0">⬇ Caietul (PDF)</button><a href="#citeste" data-open="TEME">Teme</a> · <a href="#citeste" data-open="SCHEME">Scheme</a> · <a href="#citeste" data-open="GLOSAR">Glosar</a> · <a href="#citeste" data-open="LECTII" id="lecAcasa"><b>Lecții de legislație</b></a></div></div>
  <div class="box" id="prog">
   <p style="margin-top:0">Progresul (articole citite, flashcarduri, grile, examene, notițe) se păstrează doar în browserul în care înveți. Ca să continui pe alt dispozitiv, salvează-l într-un fișier și încarcă fișierul acolo. Fișierul îl poți trimite pe telefon prin e-mail, WhatsApp sau un stick.</p>
   <div class="row"><button id="progExp">Salvează progresul în fișier</button><button class="ghost" id="progImpB">Încarcă progresul din fișier</button><input type="file" id="progImp" accept=".json,application/json" hidden></div>
@@ -251,7 +251,7 @@ textarea{min-height:90px}
   <div>
    <div class="row" style="margin-bottom:10px"><input type="search" id="q" placeholder="Caută în document (ex.: carantină, 21 de zile, art. 44)" aria-label="Caută în document"></div>
    <div class="row" style="margin-bottom:10px;gap:14px"><label class="chk" style="margin:0"><input type="checkbox" id="qCom"><span>Doar materia comună cu celălalt post</span></label><label class="chk" style="margin:0"><input type="checkbox" id="qMarc"><span>Doar articolele marcate „cu ochii comisiei”</span></label><span class="muted" style="font-size:14px"><span class="tag t-bad">subiect</span> apare în Examen final · <span class="tag t-warn">enumerare</span> are o listă a), b), c)… de cel puțin 3 elemente, deci se pretează la „Enumerați…”</span></div>
-   <div class="row" id="caietCtl" style="margin-bottom:10px;gap:14px"><label class="chk" style="margin:0">Arată <select id="qStea" aria-label="Filtru după importanță"><option value="0">toate articolele</option><option value="2">doar ★★ și ★★★</option><option value="3">doar ★★★</option></select></label><label class="chk" style="margin:0"><input type="checkbox" id="qPeInt" checked><span>Explicațiile „Pe înțeles”</span></label><span class="muted" style="font-size:14px"><span class="stea s3">★★★</span> foarte important · <span class="stea s2">★★☆</span> important · <span class="stea s1">★☆☆</span> de parcurs</span></div>
+   <div class="row" id="caietCtl" style="margin-bottom:10px;gap:14px"><label class="chk" style="margin:0">Arată <select id="qStea" aria-label="Filtru după importanță"><option value="0">toate articolele</option><option value="2">doar ★★ și ★★★</option><option value="3">doar ★★★</option></select></label><label class="chk" style="margin:0"><input type="checkbox" id="qPeInt" checked><span>Explicațiile „Pe înțeles”</span></label><label class="chk" style="margin:0" id="qAccL"><input type="checkbox" id="qAcc" checked><span>Evidențierile profesorului: <span class="acc acc-b">cerut</span> · <span class="acc acc-u">termen, cine decide</span> · <span class="acc acc-m">capcană</span></span></label><span class="muted" style="font-size:14px"><span class="stea s3">★★★</span> foarte important · <span class="stea s2">★★☆</span> important · <span class="stea s1">★☆☆</span> de parcurs</span></div>
    <div id="docWarn"></div>
    <div id="reader"></div>
   </div>
@@ -345,6 +345,8 @@ document.addEventListener("click",e=>{const a=e.target.closest(".posturi a[data-
 <script src="date/subiecte-oficiale-text.js"></script>
 <script src="date/sinteze.js"></script>
 <script src="date/caiet.js"></script>
+<script src="date/accente.js"></script>
+<script src="date/lectii.js"></script>
 <script src="date/estimare-proba.js"></script>
 <script src="psiho.js"></script>
 <script src="app.js"></script>

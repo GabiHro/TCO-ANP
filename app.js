@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const SIN=window.SINTEZE||{}, LEGI=window.LEGI||{docs:[],cloze:[]}, GRILE=(window.GRILE||[]).filter(Boolean).concat(Object.values(SIN).flatMap(s=>(s.grile||[]).map(g=>({s:s.id,r:g.r,q:g.q,o:g.o,a:g.a,e:g.e+" (Grilă din sinteza actului.)",sin:1})))), REZ=window.REZUMATE||[];
-const CA=window.CAIET||null;
+const CA=window.CAIET||null, ACC=window.ACCENTE||null;
 const POST=window.POST||{};
 const KEY=POST.key;
 let S={read:{},cards:{},q:{},dosar:{},calc:{},notes:{},ex:null,exIst:[],ped:{},plan:null,slabe:{},ct:null,ctIst:[],inote:{},psi:{},sp:{},spCur:null,spF:""};
@@ -218,6 +218,49 @@ function caietPagina(id){
  if(id==="GLOSAR")return `<h2>Glosar</h2><p class="lede">${CA.glosar.length}${CA.glosar.length%100>=20||CA.glosar.length%100===0?" de":""} termeni pe care trebuie să-i poți defini. Apasă pe articol ca să-l citești.</p>`+glosarHtml(true)+caietDl();
  return ""}
 const caietDl=()=>`<div class="dlBox"><div class="row"><b>Caietul de învățat</b> (esențialul, cu loc de scris):</div><div class="row"><button type="button" data-dl="caiet" data-dlm="0">⬇ Caietul (PDF)</button></div><p class="muted">Se deschide fereastra de printare: alege <b>Salvează ca PDF</b> sau imprimanta. Nu merge? <a href="#" data-dlh="caiet" data-dlm="0">descarcă fișierul</a>.</p></div>`;
+
+/* ---------- lecțiile (date/lectii.js): explicații de profesor, câte o temă, tipăribile separat ---------- */
+const LEC=(window.LECTII||[]).length?window.LECTII:null;
+if(!S.lec)S.lec={};
+let lecCur=0;   // 0 = lista lecțiilor, altfel numărul lecției deschise
+const LIT_ABC="abcdefghij";
+const lfmt=(t,link)=>sinFmt(String(t||"").replace(/\[\[([^\]]+)\]\]/g,"\u0001$1\u0002"),false).replace(/(\()?\u0001([^\u0002]+)\u0002((?:\s*\u0001[^\u0002]+\u0002)*)/g,(m,par,k,rest)=>{const L=[k,...[...rest.matchAll(/\u0001([^\u0002]+)\u0002/g)].map(x=>x[1])].map(k=>{const [d,n]=k.split(":");return artLink(d,n,link)}).join("; ");return par?"("+L:`<span class="lRef">(${L})</span>`});
+function lecRaspunsuri(L){
+ const g=L.grile.map((x,i)=>`<li><b>${i+1}.</b> ${x.a.map(j=>LIT_ABC[j]).join(", ")} – ${lfmt(x.e,false)}</li>`).join("");
+ const b=L.intrebare?`<p><b>Baremul întrebării:</b></p><ul>${L.intrebare.barem.map(x=>`<li>${lfmt(x.el,false)} <span class="cNota">(${String(x.p).replace(".",",")} p)</span></li>`).join("")}</ul>`:"";
+ const sp=L.speta?`<p><b>Rezolvarea speței:</b></p><ul>${L.speta.cerinte.map(c=>`<li><b>${lfmt(c.q,false)}</b> ${lfmt(c.r,false)}</li>`).join("")}</ul>`:"";
+ return `<section class="lRasp"><h3>Răspunsuri – lecția ${L.nr}</h3><p><b>Grile:</b></p><ul>${g}</ul>${b}${sp}</section>`}
+function lectieHtml(L,link){
+ let h=`<article class="lec" id="lec-${L.nr}"><div class="lNr">Lecția ${L.nr}</div><h2>${esc(L.titlu)}</h2><p class="cNota">Acte: ${L.acte.map(docScurt).map(esc).join(" · ")}</p>
+ <div class="lObj"><b>După lecție poți să:</b><ul>${L.obiective.map(o=>`<li>${lfmt(String(o).replace(/^(După (această )?lecție )?(vei )?poți să\s*/i,"").replace(/^\p{Ll}/u,c=>c),link)}</li>`).join("")}</ul></div>`;
+ for(const x of L.sectiuni){h+=`<section class="lSec"><h3>${esc(x.h)}</h3>${x.p.map(p=>`<p>${lfmt(p,link)}</p>`).join("")}`;
+  if(x.lista&&x.lista.length)h+=`<ul class="lLista">${x.lista.map(i=>`<li>${lfmt(i,link)}</li>`).join("")}</ul>`;
+  if(x.tabel)h+=`<div class="scroll"><table class="lTab"><thead><tr>${x.tabel.cap.map(c=>`<th>${lfmt(c,false)}</th>`).join("")}</tr></thead><tbody>${x.tabel.rows.map(r=>`<tr>${r.map(c=>`<td>${lfmt(c,link)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  if(x.exemplu)h+=`<div class="lEx"><b>Exemplu.</b> ${lfmt(x.exemplu,link)}</div>`;
+  h+=`</section>`;if(!link)h+=lin(2,"Notițele mele")}
+ h+=`<div class="lCap"><b>Capcane</b><ul>${L.capcane.map(c=>`<li>${lfmt(c,link)}</li>`).join("")}</ul></div>`;
+ h+=`<div class="lPs"><b>Pe scurt</b><ul>${L.pescurt.map(c=>`<li>${lfmt(c,link)}</li>`).join("")}</ul></div>`;
+ h+=`<section class="lVer"><h3>Verifică-te</h3><ol class="lGr">${L.grile.map((g,i)=>`<li><p>${lfmt(g.q,link)}</p><ol class="lOpt" type="a">${g.o.map(o=>`<li>${lfmt(o,link)}</li>`).join("")}</ol>${link?`<details class="sQ"><summary>Răspunsul</summary><p><b>${g.a.map(j=>LIT_ABC[j]).join(", ")}</b> – ${lfmt(g.e,link)}</p></details>`:""}</li>`).join("")}</ol>`;
+ if(L.intrebare)h+=`<div class="lQ"><b>Subiect de tip proba scrisă.</b> ${lfmt(L.intrebare.q,link)}${link?`<details class="sQ"><summary>Baremul</summary><ul>${L.intrebare.barem.map(x=>`<li>${lfmt(x.el,link)} <span class="muted">(${String(x.p).replace(".",",")} p)</span></li>`).join("")}</ul></details>`:lin(7,"Răspunsul meu")}</div>`;
+ if(L.speta)h+=`<div class="lSp"><b>Speță.</b> ${lfmt(L.speta.txt,link)}<ol class="lCer">${L.speta.cerinte.map(c=>`<li>${lfmt(c.q,link)}${link?`<details class="sQ"><summary>Rezolvarea</summary><p>${lfmt(c.r,link)}</p></details>`:lin(3,"")}</li>`).join("")}</ol></div>`;
+ h+=`</section><p class="lRefs"><b>Citește integral:</b> ${L.refs.map(k=>{const [d,n]=k.split(":");return artLink(d,n,link)}).join("; ")}.</p>`;
+ if(!link)h+=lin(10,"Notițele mele")+lecRaspunsuri(L);
+ return h+`</article>`}
+function lectiiPagina(){
+ if(lecCur){const L=LEC.find(x=>x.nr===lecCur);if(L){const i=LEC.indexOf(L),pr=LEC[i-1],ur=LEC[i+1];
+  const nav=`<div class="row lNav"><a href="#" data-lec="0">← Toate lecțiile</a>${pr?`<a href="#" data-lec="${pr.nr}">← Lecția ${pr.nr}</a>`:""}${ur?`<a href="#" data-lec="${ur.nr}">Lecția ${ur.nr} →</a>`:""}</div>`;
+  return nav+lectieHtml(L,true)+`<div class="dlBox"><div class="row"><label class="chk" style="margin:0"><input type="checkbox" data-lecok="${L.nr}"${S.lec[L.nr]?" checked":""}><span>Am învățat lecția</span></label><button type="button" data-dl="lec:${L.nr}" data-dlm="0">⬇ Tipărește lecția (PDF)</button></div><p class="muted">Se deschide fereastra de printare: alege <b>Salvează ca PDF</b> sau imprimanta. Nu merge? <a href="#" data-dlh="lec:${L.nr}" data-dlm="0">descarcă fișierul</a>.</p></div>`+nav}}
+ const n=LEC.filter(L=>S.lec[L.nr]).length;
+ return `<h2>Lecții de legislație</h2><p class="lede">Fiecare lecție explică o temă din bibliografie ca la catedră: ce spune legea, de ce, cine decide, în ce termen; cu exemple, tabele, capcane, grile, un subiect de tip proba scrisă și o speță. Fiecare se tipărește separat. Ai învățat <b>${n}</b> din ${LEC.length}.</p>
+ <ol class="lLst">${LEC.map(L=>`<li><label class="chk" style="margin:0" title="Am învățat-o"><input type="checkbox" data-lecok="${L.nr}"${S.lec[L.nr]?" checked":""}></label><a href="#" data-lec="${L.nr}"><b>Lecția ${L.nr}.</b> ${esc(L.titlu)}</a><span class="muted">${L.acte.map(docScurt).map(esc).join(" · ")}</span><button type="button" class="ghost" data-dl="lec:${L.nr}" data-dlm="0" title="Tipărește lecția">⬇ PDF</button></li>`).join("")}</ol>
+ <div class="dlBox"><div class="row"><b>Toate lecțiile, într-un singur PDF</b> (fiecare începe pe pagină nouă):<button type="button" data-dl="lec:tot" data-dlm="0">⬇ PDF</button></div></div>`}
+document.addEventListener("click",e=>{const a=e.target.closest("[data-lec]");if(!a)return;e.preventDefault();lecCur=+a.dataset.lec;renderReader();$("#reader").scrollIntoView({block:"start"})});
+document.addEventListener("change",e=>{const c=e.target.closest("[data-lecok]");if(!c)return;if(c.checked)S.lec[c.dataset.lecok]=Date.now();else delete S.lec[c.dataset.lecok];save()});
+function lectiiTipar(ce){
+ const L=ce==="lec:tot"?LEC:LEC.filter(x=>"lec:"+x.nr===ce);
+ const h=`<div class="tDoc tCaiet tLec">${L.map((x,i)=>`<div class="${i?"lPag":""}"><div class="tPost">${esc(numePost())} · lecții de legislație</div>${lectieHtml(x,false)}</div>`).join("")}</div>`;
+ const box=document.createElement("div");box.innerHTML=h;
+ return {box,nume:(L.length===1?`Lecția ${L[0].nr} – ${L[0].titlu}`:`Lecții de legislație – ${numePost()}`).replace(/[\/\\:*?"<>|]+/g,"-").replace(/\s+/g," ").trim()}}
 document.addEventListener("click",e=>{const j=e.target.closest("[data-cjump]");if(j){e.preventDefault();const el=document.getElementById(j.dataset.cjump);if(el)el.scrollIntoView({block:"start"})}});
 
 /* caietul tipăribil */
@@ -265,14 +308,15 @@ function caietTipar(){
  return {box,nume:`Caietul de învățat – ${numePost()}`.replace(/[\/\\:*?"<>|]+/g,"-").replace(/\s+/g," ").trim()};
 }
 function renderDocList(){
- const items=LEGI.docs.map(d=>[d.id,d.scurt]).concat(REZ.map(r=>[r.id,(POST.rezNume||{})[r.id]||r.titlu])).concat(Object.keys(SIN).length?[["SINTOT","Sinteza bibliografiei"]]:[]).concat(CA?CA_PAG.filter(([id])=>id!=="TEME"||CA.teme.length).filter(([id])=>id!=="SCHEME"||CA.scheme.length).filter(([id])=>id!=="GLOSAR"||CA.glosar.length):[]);
+ const items=LEGI.docs.map(d=>[d.id,d.scurt]).concat(REZ.map(r=>[r.id,(POST.rezNume||{})[r.id]||r.titlu])).concat(Object.keys(SIN).length?[["SINTOT","Sinteza bibliografiei"]]:[]).concat(CA?CA_PAG.filter(([id])=>id!=="TEME"||CA.teme.length).filter(([id])=>id!=="SCHEME"||CA.scheme.length).filter(([id])=>id!=="GLOSAR"||CA.glosar.length):[]).concat(LEC?[["LECTII","Lecții de legislație"]]:[]);
  const nc=id=>[...COM].filter(x=>x.startsWith(id+":")).length;
  $("#docList").innerHTML=items.map(([id,n])=>`<button data-doc="${id}" class="${id===cur?"on":""}">${esc(n)}${$("#qCom")&&$("#qCom").checked&&nc(id)?` <span class="tag t-ok">${nc(id)} comune</span>`:""}</button>`).join("");
 }
-$("#docList").addEventListener("click",e=>{const b=e.target.closest("[data-doc]");if(!b)return;cur=b.dataset.doc;$("#q").value="";renderCiteste()});
+$("#docList").addEventListener("click",e=>{const b=e.target.closest("[data-doc]");if(!b)return;cur=b.dataset.doc;lecCur=0;$("#q").value="";renderCiteste()});
 $("#q").addEventListener("input",()=>renderReader());
+if($("#qAcc")){if(!ACC)$("#qAccL").hidden=true;$("#qAcc").checked=S.acc!==false;$("#qAcc").addEventListener("change",()=>{S.acc=$("#qAcc").checked;save();hlRedesen()})}
 if($("#qStea")){if(!CA)$("#caietCtl").hidden=true;$("#qStea").value=S.stFilt||"0";$("#qStea").addEventListener("change",()=>{S.stFilt=$("#qStea").value;save();renderReader()});$("#qPeInt").checked=S.peInt!==false;$("#qPeInt").addEventListener("change",()=>{S.peInt=$("#qPeInt").checked;save();renderReader()})}
-if($("#caietAcasa")&&!CA)$("#caietAcasa").hidden=true;$("#qMarc").addEventListener("change",()=>renderReader());if($("#qCom"))$("#qCom").addEventListener("change",()=>{renderDocList();renderReader()});
+if($("#caietAcasa")&&!CA)$("#caietAcasa").hidden=true;if($("#lecAcasa")&&!LEC)$("#lecAcasa").hidden=true;$("#qMarc").addEventListener("change",()=>renderReader());if($("#qCom"))$("#qCom").addEventListener("change",()=>{renderDocList();renderReader()});
 function renderCiteste(){renderDocList();renderReader()}
 function hl(text,q){const t=esc(text);if(!q)return t;const re=new RegExp("("+q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","gi");return t.replace(re,'<mark class="mark">$1</mark>')}
 function renderReader(){
@@ -280,6 +324,7 @@ function renderReader(){
  $("#docWarn").innerHTML=s&&s.st!=="ok"?`<div class="warnbox"><b>${(POST.eticheteStare||{bad:"Lipsește din dosar",warn:"Incomplet în dosar"})[s.st]}:</b> ${esc(s.obs)} Text oficial: <a href="https://legislatie.just.ro/">legislatie.just.ro</a>.</div>`:"";
  if(cur==="SINTOT"){$("#q").disabled=true;$("#reader").innerHTML=sinTotHtml(true)+dlBox("tot");return}
  if(CA&&CA_PAG.some(([id])=>id===cur)){$("#q").disabled=true;$("#reader").innerHTML=caietPagina(cur);return}
+ if(LEC&&cur==="LECTII"){$("#q").disabled=true;$("#reader").innerHTML=lectiiPagina();return}
  const R=REZ.find(r=>r.id===cur);
  if(R){$("#q").disabled=true;$("#reader").innerHTML=`<h2>${esc(R.titlu)}</h2><p class="muted">${esc(R.nota)}</p>`+dlBox(R.id)+R.sectiuni.map((x,i)=>`<div class="hd">${esc(x.h)}</div><ul>${x.p.map(p=>`<li>${esc(p)}</li>`).join("")}</ul><label class="chk" id="a-${R.id}-${i}"><input type="checkbox" data-ped="${R.id}:${i}" ${S.ped[R.id+":"+i]?"checked":""}><span>Am citit capitolul în carte</span></label>`).join("");return}
  $("#q").disabled=false;
@@ -309,7 +354,7 @@ function renderReader(){
  else if(sn&&!q&&n>3)out+=`<div class="sinEnd"><b>Ai ajuns la final.</b> Fixează ce ai citit cu sinteza: ideile de bază, capcanele, enumerările și întrebările de autoverificare. <button type="button" data-sinv="1">Citește sinteza →</button></div>`;
  else if(!n&&$("#qCom")&&$("#qCom").checked)out+=`<p>Documentul acesta nu are articole comune cu bibliografia pentru ${NUME2}. Materia comună e în: ${Object.keys(CM.docs).map(id=>(docById(id)||{}).scurt||id).join(", ")}.</p>`;
  $("#reader").innerHTML=out;
- hlApply($("#reader"));
+ accApply($("#reader"));hlApply($("#reader"));
 }
 $("#reader").addEventListener("click",e=>{const b=e.target.closest("[data-read]");if(!b)return;const id=b.dataset.read;S.read[id]=!S.read[id];if(!S.read[id])delete S.read[id];save();syncComun(id,!!S.read[id]);const art=b.closest(".art");art.classList.toggle("read",!!S.read[id]);b.textContent=S.read[id]?"Citit":"Marchează citit"});
 
@@ -1026,6 +1071,17 @@ function inveleste(art,s,e,m){
   const sp=document.createElement("span");sp.className="hl"+(m.c?" hl-"+m.c:"")+(m.u?" hl-u":"")+(m.n?" hl-n":"");sp.dataset.hid=m.id;if(m.n)sp.title=m.n;
   x.parentNode.insertBefore(sp,x);sp.appendChild(x)}
 }
+/* evidențierile profesorului (date/accente.js): [cat, text, a câta apariție]; cat b = îngroșat, u = subliniat, m = fundal.
+   Ancorate pe textul alineatelor (fără notele §), ca marcajele mele; se aplică înaintea lor. */
+function accNoduri(art){const out=[];for(const p of art.querySelectorAll(":scope > p:not(.nota)")){const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode())out.push(n)}return out}
+function accApply(root){
+ if(!ACC||S.acc===false)return;
+ for(const art of root.querySelectorAll(".art[data-hk]")){const L=ACC[art.dataset.hk];if(!L)continue;
+  for(const [c,q,i] of L){const t=accNoduri(art).map(n=>n.data).join(""),k=pozAp(t,q,i||0);if(k<0)continue;
+   let pos=0;for(const n of accNoduri(art)){const a0=pos,a1=pos+n.data.length;pos=a1;if(a1<=k||a0>=k+q.length)continue;
+    let x=n;const from=Math.max(k,a0)-a0,to=Math.min(k+q.length,a1)-a0;if(to<x.data.length)x.splitText(to);if(from>0)x=x.splitText(from);
+    const sp=document.createElement("span");sp.className="acc acc-"+c;x.parentNode.insertBefore(sp,x);sp.appendChild(x)}}}
+}
 function hlApply(root){
  for(const art of root.querySelectorAll(".art[data-hk]")){const L=S.hl[art.dataset.hk];if(!L||!L.length)continue;
   for(const m of L){const t=artText(art),k=pozAp(t,m.q,m.i);if(k>=0)inveleste(art,k,k+m.q.length,m)}}
@@ -1172,6 +1228,7 @@ const TCSS=`.tDoc{font:11.5pt/1.55 Georgia,"Times New Roman",serif;color:#161310
 .tDoc .tA p.lit{padding-left:22px;text-indent:-16px;margin:1px 0 1px 8px}
 .tDoc .tA p.nota{font-size:9.5pt;color:#5b5346}
 .tDoc .tm{font-weight:700}
+.tDoc .acc-b{font-weight:700;color:#14347a}.tDoc .acc-u{text-decoration:underline;text-decoration-color:#7b2cbf;text-decoration-thickness:1.6px;text-underline-offset:2px}.tDoc .acc-m{background:#ffd49a;border-radius:2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .tDoc .hl{border-radius:2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .tDoc .hl-g{background:var(--hlg)}.tDoc .hl-v{background:var(--hlv)}.tDoc .hl-r{background:var(--hlr)}
 .tDoc .hl-u{text-decoration:underline;text-decoration-color:#a9432f;text-decoration-thickness:1.5px;text-underline-offset:2px}
@@ -1214,6 +1271,20 @@ const TCSS=`.tDoc{font:11.5pt/1.55 Georgia,"Times New Roman",serif;color:#161310
 .tDoc .tSin .sRl{font-size:10pt}
 .tDoc .tg.st{color:#161310;letter-spacing:0;font-size:9pt}
 .tDoc .stea{font:400 11pt Arial,sans-serif;letter-spacing:1px;white-space:nowrap;color:#161310}
+.tLec .lPag{break-before:page}.tLec .lNr{font:700 10pt Arial,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#14347a;margin-top:6px}
+.tLec h2{font-size:19pt;margin:2px 0 4px}.tLec h3{font-size:13pt;margin:16px 0 5px;color:#14347a}
+.tLec .lSec p,.tLec .lEx,.tLec .lCap li,.tLec .lPs li,.tLec .lRasp li{text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+.tLec .lSec p{margin:4px 0}.tLec .lLista{margin:4px 0 6px;padding-left:20px}
+.tLec .lRef{color:#4a4a4a;font-size:.9em}.tLec .lObj{border:1.2pt solid #14347a;border-radius:6px;padding:6px 12px;margin:8px 0 4px;background:#eef3fc}.tLec .lObj ul{margin:3px 0 0;padding-left:18px}
+.tLec .lEx{border-left:3pt solid #2f7d4f;background:#edf6f0;padding:5px 10px;margin:8px 0;break-inside:avoid}
+.tLec .lCap{border:1.2pt solid #b3261e;border-radius:6px;padding:6px 12px;margin:12px 0;background:#fdf0ee;break-inside:avoid}.tLec .lCap b{color:#b3261e}
+.tLec .lPs{border:1.2pt solid #7b2cbf;border-radius:6px;padding:6px 12px;margin:12px 0;background:#f6f0fc;break-inside:avoid}.tLec .lPs b{color:#7b2cbf}
+.tLec .lCap ul,.tLec .lPs ul{margin:3px 0 0;padding-left:18px}
+.tLec .lTab{border-collapse:collapse;width:100%;margin:8px 0;font-size:9.8pt;break-inside:auto}.tLec .lTab th,.tLec .lTab td{border:.7pt solid #8a8070;padding:3px 6px;vertical-align:top;text-align:left}.tLec .lTab th{background:#eef3fc;font-family:Arial,sans-serif}
+.tLec .lGr{padding-left:20px}.tLec .lGr>li{margin:6px 0;break-inside:avoid}.tLec .lGr p{margin:0}.tLec .lOpt{margin:2px 0;padding-left:20px}
+.tLec .lQ,.tLec .lSp{margin:12px 0}.tLec .lCer{padding-left:20px}
+.tLec .lRefs{font:400 9.5pt Arial,sans-serif;color:#5b5346;margin:12px 0}
+.tLec .lRasp{break-before:page;font-size:10pt}.tLec .lRasp ul{padding-left:18px}
 .tDoc.tCaiet{page:caiet;font-size:10.5pt;line-height:1.5}
 @page caiet{size:A4;margin:14mm 16mm 14mm 16mm}
 .tCaiet .tA p{margin:2px 0}
@@ -1283,7 +1354,7 @@ function docTipar(d,marc,inTot){
   for(const p of b.p){
    if(p.startsWith("§")){ps+=`<p class="nota">${esc(p.slice(1))}</p>`;continue}
    TERMEN.lastIndex=0;let m;while((m=TERMEN.exec(p)))ter.push({n:b.n,t:m[1],c:ctxTermen(p,m.index,m[1].length)});
-   ps+=`<p class="${LIT.test(p)?"lit":/^\(\d/.test(p)?"alin":""}">${bold(p)}</p>`}
+   ps+=`<p class="${LIT.test(p)?"lit":/^\(\d/.test(p)?"alin":""}">${ACC&&S.acc!==false&&ACC[hk]?esc(p):bold(p)}</p>`}
   const tags=(CA?`<span class="tg st">${"★".repeat(stea(d.id,b.n))}${"☆".repeat(3-stea(d.id,b.n))}</span>`:"")+(sub?'<span class="tg s">picat la examen</span>':"")+(en?'<span class="tg e">enumerare</span>':"")+(com?'<span class="tg c">comun</span>':"")+(b.y?`<span class="tg y">${esc(b.y)}</span>`:"");
   const note=marc?(S.hl[hk]||[]).filter(x=>x.n):[];
   body+=`<section class="tA art" data-hk="${esc(hk)}"><h4><span class="nr">Art. ${supN(b.n)}</span><span class="ti">${esc(b.ti||"")}</span><span class="ck">${rd?"☑":"☐"} citit</span></h4>${tags?`<div class="tTags">${tags}</div>`:""}${ps}${note.length?`<div class="tNote">${note.map(x=>`<div><b>✎ Nota mea</b> la „${esc(x.q.length>80?x.q.slice(0,78)+"…":x.q)}”: ${esc(x.n)}</div>`).join("")}</div>`:""}</section>`;
@@ -1294,7 +1365,7 @@ function docTipar(d,marc,inTot){
  ${s.cer?`<p><b>Ce se cere în anunț:</b> ${esc(s.cer)}</p>`:""}
  <p>${arts.length} articole${nSub?` · ${nSub} au picat la examenele anterioare`:""} · ${enu.length} enumerări · document generat pe ${azi()}${marc?" · <b>cu marcajele mele</b>":""}</p>
  <p style="font-size:10pt">Textul: forma actualizată din aplicație${d.fisier&&/^https?:/.test(d.fisier)?` (sursa: ${esc(d.fisier)})`:""}${s.obs?`. ${esc(s.obs)}`:""}</p>
- <div class="tBox"><h2>Cum înveți din el</h2><ul><li>Citește un titlu sau un capitol odată; bifează „☐ citit” la fiecare articol.</li><li>Articolele <span class="tg s">picat la examen</span> au fost cerute la examenele anterioare: învață-le primele.</li><li>Cele cu <span class="tg e">enumerare</span> se pretează la „Enumerați…”: la final ai lista lor, pentru repetat.</li><li><b>Termenele și cifrele</b> sunt îngroșate.</li>${SIN[d.id]?"<li>La final ai <b>sinteza actului</b>: ideile de bază, comparații, exemple, capcane, enumerări, termene și întrebări de autoverificare cu răspunsuri.</li>":"<li>La final ai fișa termenelor și a enumerărilor, cu articolul.</li>"}<li>Marginea din dreapta e pentru notițele tale.</li></ul></div></section>`;
+ <div class="tBox"><h2>Cum înveți din el</h2><ul><li>Citește un titlu sau un capitol odată; bifează „☐ citit” la fiecare articol.</li><li>Articolele <span class="tg s">picat la examen</span> au fost cerute la examenele anterioare: învață-le primele.</li><li>Cele cu <span class="tg e">enumerare</span> se pretează la „Enumerați…”: la final ai lista lor, pentru repetat.</li>${ACC&&S.acc!==false?`<li><b>Evidențierile profesorului:</b> <span class="acc acc-b">îngroșat</span> = ce se cere (noțiunea, elementele enumerării); <span class="acc acc-u">subliniat</span> = termene, cifre, cine decide; <span class="acc acc-m">fundal portocaliu</span> = capcane (excepții, „numai”, „nu”) și formulări cerute la examen.</li>`:"<li><b>Termenele și cifrele</b> sunt îngroșate.</li>"}${SIN[d.id]?"<li>La final ai <b>sinteza actului</b>: ideile de bază, comparații, exemple, capcane, enumerări, termene și întrebări de autoverificare cu răspunsuri.</li>":"<li>La final ai fișa termenelor și a enumerărilor, cu articolul.</li>"}<li>Marginea din dreapta e pentru notițele tale.</li></ul></div></section>`;
  if(marc){const ks=marcajeDoc(d.id),tot=ks.reduce((x,k)=>x+S.hl[k].length,0);
   h+=`<section class="tMarc"><h2>Ce am marcat</h2>${tot?`<p>${tot} ${tot===1?"marcaj":"marcaje"} în ${ks.length} ${ks.length===1?"articol":"articole"}.</p>`+ks.map(k=>S.hl[k].map(x=>`<div class="r"><b>Art. ${supN(k.split("|")[1])}</b><span class="hl${x.c?" hl-"+x.c:""}${x.u?" hl-u":""}">${esc(x.q)}</span>${x.n?`<div>✎ ${esc(x.n)}</div>`:""}</div>`).join("")).join(""):"<p>Nu ai încă marcaje în acest act. În aplicație, la Citește, selectează textul unui articol ca să-l evidențiezi, subliniezi sau să adaugi o notă.</p>"}</section>`}
  if(toc.length>1)h+=`<section class="tToc"><h2>Cuprins</h2><ol>${toc.map(t=>`<li class="${t.l2?"l2":""}"><span>${esc(t.t)} – ${esc(t.x)}</span><span>${t.a?`art. ${supN(t.a)}${t.z!==t.a?"–"+supN(t.z):""}`:""}</span></li>`).join("")}</ol></section>`;
@@ -1312,6 +1383,7 @@ function rezTipar(R,inTot){
 }
 function construiesteTipar(ce,marc){
  if(ce==="caiet"&&CA)return caietTipar();
+ if(LEC&&String(ce).startsWith("lec:"))return lectiiTipar(ce);
  const docs=ce==="tot"?[...LEGI.docs].sort((a,b)=>{const o=POST.ordine||[],i=o.indexOf(a.id),j=o.indexOf(b.id);return (i<0?99:i)-(j<0?99:j)}):LEGI.docs.filter(d=>d.id===ce);
  const rez=ce==="tot"?REZ:REZ.filter(r=>r.id===ce);
  let h=`<div class="tDoc">`,first=true;
@@ -1319,7 +1391,7 @@ function construiesteTipar(ce,marc){
  for(const r of rez){h+=rezTipar(r,!first);first=false}
  if(ce==="tot"&&Object.keys(SIN).length)h+=`<div class="tDocSep tOne">${sinTotHtml(false)}</div>`;
  h+=`</div>`;
- const box=document.createElement("div");box.innerHTML=h;if(marc)hlApply(box);
+ const box=document.createElement("div");box.innerHTML=h;accApply(box);if(marc)hlApply(box);
  const d1=docs[0]||{},r1=rez[0]||{};
  const nume=(ce==="tot"?`Bibliografie ${numePost()}`:(d1.scurt||r1.titlu||d1.titlu||"Document"))+(marc?" – cu marcajele mele":"")+" – de învățat";
  return {box,nume:nume.replace(/[\/\\:*?"<>|]+/g,"-").replace(/\s+/g," ").trim()};
