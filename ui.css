@@ -148,3 +148,33 @@ main{overflow-wrap:break-word}
 @media (max-width:720px){#reader .tSin .sTab{font-size:14px}#reader .tSin td.n{white-space:normal}}
 #reader .tSin .sTab{display:block;overflow-x:auto;max-width:100%}
 #reader .tSin .sTab td.n{white-space:normal;min-width:5.5em}
+
+/* caietul de învățat: stele, pe înțeles, teme, scheme, glosar */
+.stea{font-size:.82em;letter-spacing:1px;white-space:nowrap;color:var(--blue);font-weight:400;vertical-align:1px}
+.stea.s3{color:var(--red,#a9432f)}.stea.s1{opacity:.55}
+.peInt{border-left:3px solid var(--blue);background:var(--blue2);border-radius:0 8px 8px 0;padding:8px 12px;margin:8px 0 2px;font-size:.95em;text-align:justify;hyphens:auto}
+.pctSt{display:inline-block;font:600 12px/1.6 system-ui,sans-serif;border:1px solid var(--line);border-radius:999px;padding:0 8px;margin-left:6px;color:var(--ink);background:var(--paper);vertical-align:2px}
+#reader .cTema,#reader .cSch{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:16px 0;background:var(--paper)}
+#reader .cTema h3,#reader .cSch h3{margin:0 0 6px}
+#reader .cIntro,#reader .cFir div,#reader .cRet li,#reader .cBx div,#reader .cGl dd{text-align:justify;hyphens:auto}
+#reader .cNota{color:var(--mute);font-size:14px;margin:2px 0 8px}
+.cFir{list-style:none;padding:0;margin:10px 0}
+.cFir li{display:flex;gap:10px;align-items:flex-start;margin:0 0 8px}
+.cRol{flex:0 0 auto;min-width:46px;text-align:center;font:700 12px/1.7 system-ui,sans-serif;text-transform:uppercase;border:1.5px solid var(--ink);border-radius:6px;padding:0 6px}
+.cRol.r-cum{border-style:dashed}.cRol.r-cine{border-style:double;border-width:4px}
+#reader .cRet{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+#reader .cRet ul{margin:4px 0 0}
+#reader .cQs{margin-top:8px}
+.cPasi{list-style:none;padding:0;margin:10px 0}
+.cPasi>li+li::before{content:"↓";display:block;text-align:center;font-weight:700;font-size:20px;line-height:1.3;color:var(--mute)}
+.cBx{border:1.5px solid var(--ink);border-radius:8px;padding:8px 12px;background:var(--bg)}
+.cArt{font-size:14px;color:var(--mute);margin-top:2px}
+.cRam{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px;margin-top:6px}
+.cRam>div{border-left:2px dashed var(--line);padding-left:8px}
+.cEtR{font:700 12px system-ui,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--blue);margin:4px 0}
+.cGl{margin:0}
+.cLit{font-weight:700;font-size:20px;border-bottom:2px solid var(--ink);margin:16px 0 6px}
+.cTer{margin:0 0 10px}
+.cGl dt{font-weight:700}.cGl dd{margin:2px 0 0}
+a.btnl{display:inline-block;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;margin:0 6px 6px 0}
+@media(max-width:720px){.cRam{grid-template-columns:1fr}}
