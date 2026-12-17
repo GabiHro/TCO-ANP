@@ -48,8 +48,9 @@ async function sincronizeaza(motiv){
   const r=await fetch(url,{cache:"no-store"});
   if(r.status!==404&&!r.ok)throw new Error("serverul a răspuns "+r.status);
   let schimbat=false;
-  if(r.ok&&(r.headers.get("content-type")||"").includes("json")){
-   const d=await r.json();const dep=JSON.parse(await gunz(d.z));const loc=A.S;
+  if(r.ok){
+   /* dacă progresul de pe server nu se poate citi, nu trimitem nimic peste el */
+   const d=JSON.parse(await r.text());if(!d||typeof d.z!=="string")throw new Error("răspuns necunoscut de la server");const dep=JSON.parse(await gunz(d.z));const loc=A.S;
    const nou=imbinaStare(loc,dep,d.ts);
    if(fara(nou)!==fara(loc)){schimbat=true;ignor=true;A.set(nou);ignor=false}
   }

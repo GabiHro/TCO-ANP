@@ -27,7 +27,8 @@ module.exports = async (req, res) => {
       const v = await redis(["GET", cheie]);
       if (!v) return res.status(404).json({ eroare: "nu există date pentru acest cod" });
       await redis(["EXPIRE", cheie, EXPIRA]);
-      return res.status(200).send(v);
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      return res.status(200).send(typeof v === "string" ? v : JSON.stringify(v));
     }
     if (req.method === "POST") {
       const ts = Number(q.ts), z = String(q.z || "");
