@@ -530,9 +530,71 @@ function renderGhid(){
  <h2>Sfaturi</h2><ul style="padding-left:20px;display:grid;gap:4px">${I.sfaturi.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
  <h2>Autoprezentarea</h2><div class="box" style="margin-bottom:12px"><ol style="padding-left:20px;margin:0 0 10px">${I.autoprezentare.map(x=>`<li>${esc(x)}</li>`).join("")}</ol><textarea data-inote="auto" placeholder="Scrie-ți autoprezentarea și cronometrează-te când o spui cu voce tare">${esc(S.inote.auto||"")}</textarea></div>
  <h2>Cerințe psihoprofesionale probabile</h2><div class="warnbox" style="margin-bottom:12px">${esc(I.nota)}</div>
- <div class="row" style="margin-bottom:14px"><button id="ghidSim">Simulează un ghid de interviu</button><span class="muted">câte o întrebare din fiecare cerință, în ordinea în care o pune comisia</span></div><div id="ghidOut"></div>
+ <h2>Simulare cu ceasul pornit</h2><div class="box" id="isim" style="margin-bottom:14px;scroll-margin-top:170px"></div>
+ <div class="row" style="margin-bottom:14px"><button class="ghost" id="ghidSim">Arată doar un ghid de interviu</button><span class="muted">câte o întrebare din fiecare cerință, în ordinea în care o pune comisia</span></div><div id="ghidOut"></div>
  ${I.cerinte.map((c,ci)=>`<details class="box" style="margin-bottom:10px"><summary><b>${ci+1}. ${esc(c.n)}</b></summary><p class="muted" style="margin:8px 0">${esc(c.def)}</p>${c.q.map((q,qi)=>`<div style="margin:10px 0"><label for="iq${ci}_${qi}"><b>${esc(q)}</b></label><textarea id="iq${ci}_${qi}" data-inote="${ci}_${qi}" placeholder="Răspunsul tău: situația, ce ai făcut, rezultatul">${esc(S.inote[ci+"_"+qi]||"")}</textarea></div>`).join("")}<div class="ruled"><b>Idei de răspuns:</b><ul style="padding-left:20px;margin:6px 0 0">${c.idei.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div></details>`).join("")}`;
+ renderISim();
  $("#ghidSim").onclick=()=>{$("#ghidOut").innerHTML=`<div class="box" style="margin-bottom:16px"><div class="lbl">Ghid de interviu simulat</div><p>Începe cu autoprezentarea (1–2 minute), apoi răspunde cu voce tare, câte 2–3 minute pe întrebare.</p><ol style="padding-left:20px;display:grid;gap:8px">${I.cerinte.map(c=>`<li><span class="muted">${esc(c.n)}:</span> ${esc(shuffle(c.q)[0])}</li>`).join("")}</ol><p class="muted" style="margin-bottom:0">La final: „Aveți întrebări pentru comisie?”. Pregătește una despre post (de exemplu, ce module vei preda).</p></div>`};
+}
+/* ---------- simulare de interviu: autoprezentare + o întrebare pe cerință, cu ceas, apoi autoevaluare pe cerințe ---------- */
+const ISUP=["De ce ai procedat așa și nu altfel?","Ce ai face diferit acum?","Cum ai ști că ai reușit?","Ce ai face dacă șeful tău ar fi de altă părere?","Ce te-ar face să renunți la această abordare?"];
+const ICRIT=[["ex","Am dat un exemplu concret din experiența mea (situația, ce am făcut eu, rezultatul)"],["post","Am legat răspunsul de atribuțiile postului"],["arg","Mi-am argumentat afirmațiile (regulă, lege, procedură, consecințe)"],["timp","M-am încadrat în timp, fără să mă pierd în detalii"]];
+const INIV=[["da","Convingător"],["partial","Parțial"],["nu","Neconvingător"]];
+let IS=null,isTmr=null;
+const mmss=ms=>{const t=Math.max(0,Math.round(ms/1000));return Math.floor(t/60)+":"+String(t%60).padStart(2,"0")};
+function isStart(){const I=POST.interviu||PR.interviu;
+ IS={pas:-1,t0:Date.now(),pasT0:Date.now(),dur:[],note:{},ev:{},q:I.cerinte.map(c=>shuffle(c.q)[0]),sup:I.cerinte.map(()=>Math.random()<0.5?shuffle(ISUP)[0]:null)};renderISim()}
+function isUrm(){IS.dur[IS.pas+1]=Date.now()-IS.pasT0;IS.pas++;IS.pasT0=Date.now();renderISim();$("#isim").scrollIntoView({block:"start"})}
+function renderISim(){
+ const box=$("#isim");if(!box)return;const I=POST.interviu||PR.interviu;clearInterval(isTmr);
+ const ist=(S.isim||[]).slice(-5);
+ if(!IS){
+  const slab={};for(const r of S.isim||[])for(const[k,v]of Object.entries(r.ev||{}))if(v!=="da")slab[k]=(slab[k]||0)+1;
+  const top=Object.entries(slab).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  box.innerHTML=`<p style="margin-top:0">Ca la comisie: autoprezentarea (cel mult 2 minute), apoi câte o întrebare din fiecare cerință a profilului (${I.cerinte.length}), cu ceasul pornit, uneori cu o întrebare suplimentară. Răspunde <b>cu voce tare</b>, ca în sală; în casetă notează doar ideile, ca să le poți compara apoi. La final te evaluezi pe fiecare cerință, după criteriile la care se uită comisia.</p>
+  <div class="row"><button id="isGo" type="button">Pornește simularea (~${2+I.cerinte.length*3} minute)</button></div>
+  ${ist.length?`<p style="margin:12px 0 4px"><b>Simulările tale</b></p><ul style="padding-left:20px;margin:0">${ist.map(r=>{const n=Object.values(r.ev||{});return `<li>${new Date(r.t).toLocaleDateString("ro-RO",{day:"2-digit",month:"2-digit"})}: ${n.filter(v=>v==="da").length} convingătoare, ${n.filter(v=>v==="partial").length} parțial, ${n.filter(v=>v==="nu").length} neconvingătoare · ${mmss(r.dur)} min</li>`}).join("")}</ul>`:""}
+  ${top.length?`<p style="margin:10px 0 0"><b>De lucrat:</b> ${top.map(([k,v])=>esc((I.cerinte[k]||{}).n||"")+` (${v}×)`).join(", ")}. Deschide cerința mai jos și scrie-ți un exemplu concret pentru ea.</p>`:""}`;
+  $("#isGo").onclick=isStart;return}
+ const n=I.cerinte.length;
+ if(IS.pas<n){
+  const auto=IS.pas<0,lim=auto?120000:180000;
+  const c=auto?null:I.cerinte[IS.pas],k=auto?"auto":String(IS.pas);
+  box.innerHTML=`<div class="lbl">${auto?"Autoprezentarea":`Cerința ${IS.pas+1} din ${n}: ${esc(c.n)}`}</div>
+   <p style="font-size:19px;margin:8px 0"><b>${auto?"Vă rugăm să vă prezentați.":esc(IS.q[IS.pas])}</b></p>
+   ${!auto&&IS.sup[IS.pas]?`<p class="muted" style="margin:4px 0">După răspuns, comisia întreabă: „${esc(IS.sup[IS.pas])}”</p>`:""}
+   <p style="margin:8px 0;font-size:22px;font-family:monospace" id="isCeas"></p>
+   <textarea id="isNota" placeholder="Ideile răspunsului tău (opțional)" style="min-height:80px">${esc(IS.note[k]||"")}</textarea>
+   <div class="row" style="margin-top:8px"><button id="isNext" type="button">${IS.pas+1<n?"Am terminat, următoarea întrebare":"Am terminat, la evaluare"}</button><button class="ghost" id="isStop" type="button">Renunț</button></div>`;
+  const ceas=()=>{const d=Date.now()-IS.pasT0,e=$("#isCeas");if(!e)return clearInterval(isTmr);e.textContent=mmss(d)+" / "+mmss(lim)+(d>lim?"  · ai depășit timpul":"");e.className=d>lim?"red":""};
+  ceas();isTmr=setInterval(ceas,1000);
+  $("#isNota").oninput=e=>{IS.note[k]=e.target.value};
+  $("#isNext").onclick=isUrm;$("#isStop").onclick=()=>{if(confirm("Renunți la simulare? Nu se salvează."))IS=null,renderISim()};
+  return}
+ /* evaluarea */
+ const durT=Date.now()-IS.t0;
+ box.innerHTML=`<div class="lbl">Autoevaluare · durata totală ${mmss(durT)} min</div>
+  <p class="muted" style="margin:6px 0 12px">Pentru fiecare cerință, recitește întrebarea și ideile tale, compară cu reperele, bifează criteriile îndeplinite și alege cum ar fi văzut comisia răspunsul. Fii sever: comisia decide prin raportare la profilul postului, nu la ceilalți candidați.</p>
+  <div class="box" style="margin-bottom:10px"><b>Autoprezentarea</b> <span class="muted">(${mmss(IS.dur[0]||0)}${(IS.dur[0]||0)>120000?", prea lungă":""})</span>${IS.note.auto?`<p style="white-space:pre-wrap;margin:6px 0">${esc(IS.note.auto)}</p>`:""}<ul style="padding-left:20px;margin:6px 0 0">${I.autoprezentare.map(x=>`<li class="muted">${esc(x)}</li>`).join("")}</ul></div>
+  ${I.cerinte.map((c,ci)=>`<div class="box" style="margin-bottom:10px"><b>${ci+1}. ${esc(c.n)}</b> <span class="muted">(${mmss(IS.dur[ci+1]||0)}${(IS.dur[ci+1]||0)>180000?", peste 3 minute":""})</span>
+   <p style="margin:6px 0"><i>${esc(IS.q[ci])}</i></p>${IS.note[ci]?`<p style="white-space:pre-wrap;margin:6px 0">${esc(IS.note[ci])}</p>`:""}
+   <details><summary class="muted">Repere de răspuns</summary><ul style="padding-left:20px;margin:6px 0">${c.idei.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>
+   <div style="display:grid;gap:4px;margin:8px 0">${ICRIT.map(([id,t])=>`<label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-iscr="${ci}|${id}" ${IS.ev[ci+"|"+id]?"checked":""}> <span>${t}</span></label>`).join("")}</div>
+   <div class="row">${INIV.map(([v,t])=>`<label style="display:flex;gap:6px;align-items:center"><input type="radio" name="isn${ci}" value="${v}" data-isniv="${ci}" ${IS.ev[ci]===v?"checked":""}> ${t}</label>`).join("")}</div></div>`).join("")}
+  <p class="red" id="isLipsa" style="margin:6px 0"></p>
+  <div class="row"><button id="isGata" type="button">Salvează evaluarea</button><button class="ghost" id="isStop" type="button">Renunț</button></div><div id="isRez"></div>`;
+ box.onchange=e=>{const t=e.target;if(t.dataset.iscr)IS.ev[t.dataset.iscr]=t.checked;if(t.dataset.isniv)IS.ev[t.dataset.isniv]=t.value;
+  /* sugestie automată: 4 criterii → convingător, 2–3 → parțial */
+  if(t.dataset.iscr){const ci=t.dataset.iscr.split("|")[0],k=ICRIT.filter(([id])=>IS.ev[ci+"|"+id]).length;const v=k===4?"da":k>=2?"partial":"nu";IS.ev[ci]=v;const r=box.querySelector(`input[name="isn${ci}"][value="${v}"]`);if(r)r.checked=true}};
+ $("#isStop").onclick=()=>{if(confirm("Renunți? Evaluarea nu se salvează."))IS=null,renderISim()};
+ $("#isGata").onclick=()=>{
+  const lipsa=I.cerinte.map((c,ci)=>IS.ev[ci]?null:ci+1).filter(Boolean);
+  if(lipsa.length){$("#isLipsa").textContent="Alege o apreciere la cerințele: "+lipsa.join(", ")+".";return}
+  const ev={};I.cerinte.forEach((c,ci)=>ev[ci]=IS.ev[ci]);
+  (S.isim=S.isim||[]).push({t:Date.now(),dur:durT,ev});S.isim=S.isim.slice(-30);save();
+  const nu=I.cerinte.filter((c,ci)=>ev[ci]==="nu"),pa=I.cerinte.filter((c,ci)=>ev[ci]==="partial");
+  IS=null;renderISim();
+  $("#isim").insertAdjacentHTML("afterbegin",`<div class="${nu.length?"warnbox":"ruled"}" style="margin-bottom:12px">${nu.length?`<b>Comisia probabil nu ar fi convinsă la:</b> ${nu.map(c=>esc(c.n)).join(", ")}. Decizia ADMIS se ia doar dacă profilul e acoperit, deci acestea au prioritate.`:pa.length?`<b>Fără răspunsuri neconvingătoare.</b> De întărit, cu un exemplu concret: ${pa.map(c=>esc(c.n)).join(", ")}.`:"<b>Toate răspunsurile convingătoare.</b> Repetă simularea peste câteva zile: întrebările se schimbă."}</div>`)};
 }
 document.addEventListener("input",e=>{const t=e.target;if(t.dataset.inote!==undefined){S.inote[t.dataset.inote]=t.value;save()}});
 
