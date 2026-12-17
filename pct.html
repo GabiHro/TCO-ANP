@@ -121,7 +121,6 @@ textarea{min-height:90px}
 <header><div class="wrap"><div class="posturi" role="navigation" aria-label="Postul pentru care înveți">
  <a href="index.html?post=prof" data-post="prof"><span>Profesor – reintegrare<small>reintegrare socială · anunț 49192/2026</small></span></a>
  <a href="pct.html" data-post="pct" aria-current="page"><span>Ofițer PCT<small>prevenirea criminalității și terorismului</small></span></a>
- <a href="evid.html" data-post="evid"><span>Profesor – evidență<small>evidență deținuți · anunț 49192/2026</small></span></a>
 </div><nav id="nav">
  <a href="#acasa">Acasă</a><a href="#stiai">Știai că?</a><a href="#plan">Plan de studiu</a><a href="#concurs">Concursul</a><a href="#psihologic">Testare psihologică</a><a href="#citeste">Citește</a><a href="#carduri">Flashcarduri</a><a href="#grile">Grile</a><a href="#spete">Spețe</a><a href="#examen">Examen final</a><a href="#oficiale">Subiecte oficiale</a><a href="#calculator">Proba calculator</a><a href="#interviu">Interviu</a>
 </nav></div></header>
@@ -144,7 +143,7 @@ textarea{min-height:90px}
  <h2>Progresul tău pe mai multe dispozitive</h2>
  <div class="box" id="caietAcasa"><h3 style="margin-top:0">Caietul de învățat</h3><p style="margin:6px 0">Esențialul din bibliografie, de tipărit: articolele ★★★ și ★★ explicate pe înțeles, temele (actele legate între ele), schemele procedurilor, glosarul, articolele la care greșești și <b>loc de scris</b> la fiecare lucru important.</p><div class="row"><button type="button" data-dl="caiet" data-dlm="0">⬇ Caietul (PDF)</button><a href="#citeste" data-open="TEME">Teme</a> · <a href="#citeste" data-open="SCHEME">Scheme</a> · <a href="#citeste" data-open="GLOSAR">Glosar</a> · <a href="#citeste" data-open="LECTII" id="lecAcasa"><b>Lecții de legislație</b></a></div></div>
  <div class="box" id="prog">
-  <p style="margin-top:0">Progresul (articole citite, flashcarduri, grile, examene, notițe) se păstrează doar în browserul în care înveți. Ca să continui pe alt dispozitiv, salvează-l într-un fișier și încarcă fișierul acolo. Fișierul îl poți trimite pe telefon prin e-mail, WhatsApp sau un stick.</p>
+  <p style="margin-top:0">Fără sincronizare, progresul (articole citite, flashcarduri, grile, examene, notițe) se păstrează doar în browserul în care înveți. Ca să continui pe alt dispozitiv fără sincronizarea automată de mai sus, salvează-l într-un fișier și încarcă fișierul acolo. Fișierul îl poți trimite pe telefon prin e-mail, WhatsApp sau un stick.</p>
   <div class="row"><button id="progExp">Salvează progresul în fișier</button><button class="ghost" id="progImpB">Încarcă progresul din fișier</button><input type="file" id="progImp" accept=".json,application/json" hidden></div>
   <details style="margin-top:12px"><summary class="muted">Dacă descărcarea sau încărcarea nu merge: copiază și lipește progresul ca text</summary>
    <p class="muted" style="font-size:14px">Pe dispozitivul vechi: „Copiază progresul”, apoi trimite-ți textul (de exemplu într-un mesaj către tine). Pe dispozitivul nou: lipește textul în casetă și apasă „Încarcă din text”.</p>
@@ -317,6 +316,8 @@ textarea{min-height:90px}
  <h2>Test de probă</h2>
  <p class="muted">10 subiecte alese la întâmplare, câte două din fiecare domeniu (Windows, internet și e-mail, Word, Excel, PowerPoint). Le rezolvi pe calculatorul tău, apoi bifezi pașii reușiți: fiecare pas valorează 2 puncte. Subiectele sunt scrise de mine după tematica oficială; comisia le face pe ale ei în ziua probei.</p>
  <div id="calcTest" style="margin-bottom:26px"></div>
+ <h2>Exerciții cu verificare automată</h2>
+ <div id="calcAuto" style="margin-bottom:26px"></div>
  <h2>Tematica (nivelul 1)</h2>
  <div id="calc"></div>
 </section>
@@ -355,6 +356,8 @@ document.addEventListener("click",e=>{const a=e.target.closest(".posturi a[data-
 <script src="date/estimare-proba.js"></script>
 <script src="psiho.js"></script>
 <script src="app.js"></script>
+<script src="calcverif.js"></script>
+<script src="sincron.js"></script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>{const sw=navigator.serviceWorker,aveam=!!sw.controller,t0=Date.now();let gata=0;sw.addEventListener("controllerchange",()=>{if(!aveam||gata)return;gata=1;if(Date.now()-t0<15000)return location.reload();const b=document.createElement("button");b.id="swNou";b.textContent="Versiune nouă – actualizează";b.style.cssText="position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99;white-space:nowrap;padding:10px 16px;border-radius:999px;border:0;background:#2f5d75;color:#fff;font:600 15px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)";b.onclick=()=>location.reload();document.body.appendChild(b)});sw.register("sw.js").then(r=>document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")r.update().catch(()=>{})})).catch(()=>{})});</script>
 </body>
 </html>

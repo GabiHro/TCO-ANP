@@ -29,7 +29,10 @@ function migreaza(x){
  x.v=2;return x;
 }
 migreaza(S);
-const save=()=>{if(!S.primaActiv&&(Object.keys(S.read).length||Object.keys(S.q).length||Object.keys(S.cards).length))S.primaActiv=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{S.modAt=Date.now();if(window.APP&&APP.onSave)setTimeout(APP.onSave,0);if(!S.primaActiv&&(Object.keys(S.read).length||Object.keys(S.q).length||Object.keys(S.cards).length))S.primaActiv=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+/* pentru calcverif.js și sincron.js: starea, salvarea și înlocuirea ei cu progresul îmbinat de pe alt dispozitiv */
+window.APP={get S(){return S},save:()=>save(),post:POST.id,onSave:null,
+ set(nou){for(const k of Object.keys(S))delete S[k];Object.assign(S,nou);if(!S.hl||typeof S.hl!=="object")S.hl={};if(!S.grUlt||typeof S.grUlt!=="object")S.grUlt={};S.plan=null;save();try{syncExCards();fcCur=null;route()}catch(e){}}};
 window.PSIHO_STARE={get S(){return S},save};
 /* ---------- materia comună (aceleași articole în ambele bibliografii) ---------- */
 const CM=window.COMUN||{docs:{},chei:{}};
@@ -240,7 +243,7 @@ function lectieHtml(L,link){
   h+=`</section>`;if(!link)h+=lin(2,"Notițele mele")}
  h+=`<div class="lCap"><b>Capcane</b><ul>${L.capcane.map(c=>`<li>${lfmt(c,link)}</li>`).join("")}</ul></div>`;
  h+=`<div class="lPs"><b>Pe scurt</b><ul>${L.pescurt.map(c=>`<li>${lfmt(c,link)}</li>`).join("")}</ul></div>`;
- h+=`<section class="lVer"><h3>Verifică-te</h3><ol class="lGr">${L.grile.map((g,i)=>`<li><p>${lfmt(g.q,link)}</p><ol class="lOpt" type="a">${g.o.map(o=>`<li>${lfmt(o,link)}</li>`).join("")}</ol>${link?`<details class="sQ"><summary>Răspunsul</summary><p><b>${g.a.map(j=>LIT_ABC[j]).join(", ")}</b> – ${lfmt(g.e,link)}</p></details>`:""}</li>`).join("")}</ol>`;
+ h+=`<section class="lVer"><h3>Verifică-te</h3><ol class="lGr">${L.grile.map((g,i)=>`<li><p>${lfmt(g.q,link)}</p><ol class="lOpt" type="a">${g.o.map(o=>`<li>${lfmt(o,link)}</li>`).join("")}</ol>${link?`<details class="sQ"><summary>Răspunsul</summary><p><b>${g.a.map(j=>LIT_ABC[j]).join(", ")}</b> – ${lfmt(g.e,link)}</p></details>`:""}</li>`).join("")}</ol>${link?`<p class="noprint"><button type="button" class="ghost" data-lecgr="${L.nr}">Exersează aceste grile în aplicație (se rețin greșelile) →</button></p>`:""}`;
  if(L.intrebare)h+=`<div class="lQ"><b>Subiect de tip proba scrisă.</b> ${lfmt(L.intrebare.q,link)}${link?`<details class="sQ"><summary>Baremul</summary><ul>${L.intrebare.barem.map(x=>`<li>${lfmt(x.el,link)} <span class="muted">(${String(x.p).replace(".",",")} p)</span></li>`).join("")}</ul></details>`:lin(7,"Răspunsul meu")}</div>`;
  if(L.speta)h+=`<div class="lSp"><b>Speță.</b> ${lfmt(L.speta.txt,link)}<ol class="lCer">${L.speta.cerinte.map(c=>`<li>${lfmt(c.q,link)}${link?`<details class="sQ"><summary>Rezolvarea</summary><p>${lfmt(c.r,link)}</p></details>`:lin(3,"")}</li>`).join("")}</ol></div>`;
  h+=`</section><p class="lRefs"><b>Citește integral:</b> ${L.refs.map(k=>{const [d,n]=k.split(":");return artLink(d,n,link)}).join("; ")}.</p>`;
@@ -389,7 +392,7 @@ document.addEventListener("keydown",e=>{if(location.hash!=="#carduri"||!fcCur||/
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 let Q=null, timer=null, grDerulez=false;
 function grSus(){if(!grDerulez)return;grDerulez=false;const hd=document.querySelector("header"),hh=hd&&/sticky|fixed/.test(getComputedStyle(hd).position)?hd.getBoundingClientRect().bottom:0;$("#gr").style.minHeight=(innerHeight-hh-16)+"px";const top=$("#gr").getBoundingClientRect().top;if(top<hh||top>innerHeight*0.35)scrollTo({top:scrollY+top-hh-8,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})}
-const srcName=id=>(SURSE.find(s=>s.id===id)||{nume:id==="CONC"?"Despre concurs":id}).nume;
+const srcName=id=>(SURSE.find(s=>s.id===id)||{nume:id==="CONC"?"Despre concurs":id==="LEC"?"Lecții de legislație":id}).nume;
 const grilaComuna=g=>{const m=(g.r||"").match(/art\.\s*(\d+(?:\^\d+)?)/);return !!m&&COM.has(g.s+":"+m[1])};
 function grPool(){const s=$("#grSrc").value;return GRILE.map((g,i)=>i).filter(i=>s==="toate"||(s==="COMUN"?grilaComuna(GRILE[i]):GRILE[i].s===s))}
 $("#grAnt").onclick=()=>startQuiz(shuffle(grPool()),"ant");
@@ -398,10 +401,15 @@ function simEticheta(){const n=simN();$("#grSim").textContent=n?`Simulare: ${n} 
 $("#grSrc").addEventListener("change",simEticheta);
 $("#grSim").onclick=()=>{const n=simN();if(n)startQuiz(shuffle(grPool()).slice(0,n),"sim")};
 $("#grGres").onclick=()=>{const w=grPool().filter(i=>S.q[GID[i]]&&!S.q[GID[i]].ok);if(!w.length){$("#gr").innerHTML='<div class="box">Nu ai greșeli înregistrate la această selecție.</div>';return}startQuiz(shuffle(w),"ant")};
+/* grile cu un singur răspuns (a: număr) sau cu mai multe (a: listă, ca în lecții) */
+const multi=g=>Array.isArray(g.a);
+const corect=(g,a)=>a!==undefined&&(multi(g)?Array.isArray(a)&&a.length===g.a.length&&g.a.every(x=>a.includes(x)):a===g.a);
+const raspTxt=(g,a)=>a===undefined?"—":(Array.isArray(a)?a:[a]).map(k=>g.o[k]).join("; ");
+const bunTxt=g=>(multi(g)?g.a:[g.a]).map(k=>g.o[k]).join("; ");
 function startQuiz(list,mode){
  clearInterval(timer);
  Q={list,mode,i:0,ans:{},end:mode==="sim"?Date.now()+simMin(list.length)*60e3:0, order:{}};
- list.forEach(i=>Q.order[i]=shuffle([0,1,2,3]));
+ Q.sel={};list.forEach(i=>Q.order[i]=shuffle(GRILE[i].o.map((_,k)=>k)));
 grDerulez=true;
  if(mode==="sim")timer=setInterval(()=>{const r=Q.end-Date.now();const el=$("#tm");if(el)el.textContent=fmt(r);if(r<=0){clearInterval(timer);finishSim()}},1000);
  renderQ();
@@ -410,12 +418,14 @@ const fmt=ms=>{ms=Math.max(0,ms);const m=Math.floor(ms/6e4),s=Math.floor(ms%6e4/
 function renderQ(){
  if(!Q){$("#gr").innerHTML=`<div class="box"><h3>Alege un mod de lucru</h3><p class="muted">${GRILE.length} de întrebări, din ${new Set(GRILE.map(g=>g.s)).size} surse. ${POST.grileNota||""}</p></div>`;return}
  if(Q.i>=Q.list.length){Q.mode==="sim"?finishSim():finishAnt();return}
- const gi=Q.list[Q.i], g=GRILE[gi], ord=Q.order[gi], a=Q.ans[gi], showFb=Q.mode!=="sim"&&a!==undefined;
- const head=`<div class="row" style="justify-content:space-between"><span class="lbl">Întrebarea ${Q.i+1} din ${Q.list.length} · ${esc(srcName(g.s))} · ${esc(g.r)}</span>${Q.mode==="sim"?`<span class="lbl">Timp: <b id="tm">${fmt(Q.end-Date.now())}</b></span>`:""}</div>`;
- const opts=ord.map(k=>{let cl="opt";if(showFb){if(k===g.a)cl+=" ok";else if(k===a)cl+=" bad"}else if(Q.mode==="sim"&&a===k)cl+=" sel";return `<button class="${cl}" data-opt="${k}" ${Q.mode==="sim"?`aria-pressed="${a===k}"`:""} ${showFb?"disabled":""}>${esc(g.o[k])}</button>`}).join("");
- const fb=showFb?`<div class="exp${a===g.a?" ok":""}"><b class="${a===g.a?"":"red"}">${a===g.a?"Corect.":"Greșit."}</b> ${esc(g.e)}${legeHTML(g.s,g.r)}${CA&&a!==g.a?grArts(g.s,g.r).slice(0,2).map(n=>`<button type="button" class="ghost" style="margin-top:10px" data-goto="${esc(g.s)}|${esc(n)}">Citește art. ${supN(n)} în Învăț →</button>`).join(" "):""}${rapBtn(gi)}</div>`:"";
+ const gi=Q.list[Q.i], g=GRILE[gi], ord=Q.order[gi], a=Q.ans[gi], showFb=Q.mode!=="sim"&&a!==undefined, M=multi(g), ok=corect(g,a);
+ const selN=M?(Q.mode==="sim"?(a||[]):(Q.sel[gi]||[])):null;
+ const head=`<div class="row" style="justify-content:space-between"><span class="lbl">Întrebarea ${Q.i+1} din ${Q.list.length} · ${esc(srcName(g.s))} · ${esc(g.r)}${M?" · pot fi corecte mai multe variante":""}</span>${Q.mode==="sim"?`<span class="lbl">Timp: <b id="tm">${fmt(Q.end-Date.now())}</b></span>`:""}</div>`;
+ const opts=ord.map(k=>{let cl="opt";const ales=M?(showFb?a.includes(k):selN.includes(k)):a===k;if(showFb){if(M?g.a.includes(k):k===g.a)cl+=" ok";else if(ales)cl+=" bad"}else if((Q.mode==="sim"||M)&&ales)cl+=" sel";return `<button class="${cl}" data-opt="${k}" ${Q.mode==="sim"||M?`aria-pressed="${ales}"`:""} ${showFb?"disabled":""}>${M?(ales?"☑ ":"☐ "):""}${esc(g.o[k])}</button>`}).join("");
+ const ver=M&&Q.mode!=="sim"&&!showFb?`<div class="row" style="margin-top:10px"><button data-verif="1" ${selN.length?"":"disabled"}>Verifică răspunsul</button></div>`:"";
+ const fb=showFb?`<div class="exp${ok?" ok":""}"><b class="${ok?"":"red"}">${ok?"Corect.":"Greșit."}</b> ${M&&!ok?`Corecte: <b>${esc(bunTxt(g))}</b>. `:""}${esc(g.e)}${legeHTML(g.s,g.r)}${CA&&!ok?grArts(g.s,g.r).slice(0,2).map(n=>`<button type="button" class="ghost" style="margin-top:10px" data-goto="${esc(g.s)}|${esc(n)}">Citește art. ${supN(n)} în Învăț →</button>`).join(" "):""}${rapBtn(gi)}</div>`:"";
  const nav=`<div class="row" style="margin-top:12px">${Q.i>0&&Q.mode==="sim"?'<button class="ghost" data-nav="-1">Înapoi</button>':""}${Q.mode==="sim"&&Q.i===Q.list.length-1?"":`<button data-nav="1" ${Q.mode!=="sim"&&a===undefined?"disabled":""}>${Q.i===Q.list.length-1?"Termină":"Următoarea"}</button>`}${Q.mode==="sim"?'<button class="ghost" data-nav="fin">Predă lucrarea</button>':""}</div>`;
- $("#gr").innerHTML=`<div class="box">${head}<h3 style="margin-top:10px;font-size:19px">${esc(g.q)}</h3><div class="opts">${opts}</div>${fb}${nav}</div>`;
+ $("#gr").innerHTML=`<div class="box">${head}<h3 style="margin-top:10px;font-size:19px">${esc(g.q)}</h3><div class="opts">${opts}</div>${ver}${fb}${nav}</div>`;
  grSus();
 }
 /*RAPORT*/
@@ -431,22 +441,25 @@ $("#gr").addEventListener("click",e=>{
  const o=e.target.closest("[data-opt]"), n=e.target.closest("[data-nav]");
  const rp=e.target.closest("[data-rap]");if(rp){rapAdd(+rp.dataset.rap);return}
  const rd=e.target.closest("[data-rapdel]");if(rd){delete S.rap[rd.dataset.rapdel];save();rapLista();return}
- if(o&&Q){const gi=Q.list[Q.i];if(Q.mode!=="sim"&&Q.ans[gi]!==undefined)return;Q.ans[gi]=+o.dataset.opt;
-  if(Q.mode!=="sim"){S.q[GID[gi]]={ok:Q.ans[gi]===GRILE[gi].a,t:Date.now()};save()}renderQ()}
+ const vb=e.target.closest("[data-verif]");if(vb&&Q){const gi=Q.list[Q.i];if(Q.ans[gi]!==undefined)return;Q.ans[gi]=(Q.sel[gi]||[]).slice();S.q[GID[gi]]={ok:corect(GRILE[gi],Q.ans[gi]),t:Date.now()};save();renderQ();return}
+ if(o&&Q){const gi=Q.list[Q.i],g=GRILE[gi],k=+o.dataset.opt;if(Q.mode!=="sim"&&Q.ans[gi]!==undefined)return;
+  if(multi(g)){const tinta=Q.mode==="sim"?Q.ans:Q.sel,x=new Set(tinta[gi]||[]);x.has(k)?x.delete(k):x.add(k);tinta[gi]=[...x].sort((p,q)=>p-q);if(Q.mode==="sim"&&!tinta[gi].length)delete tinta[gi];renderQ();return}
+  Q.ans[gi]=k;
+  if(Q.mode!=="sim"){S.q[GID[gi]]={ok:corect(g,k),t:Date.now()};save()}renderQ()}
  if(n&&Q){const v=n.dataset.nav;if(v==="fin"){finishSim();return}Q.i+=+v;grDerulez=true;renderQ()}
  const r=e.target.closest("[data-restart]");if(r)renderQ();
 });
 function finishAnt(){
- const ok=Q.list.filter(i=>Q.ans[i]===GRILE[i].a).length;
+ const ok=Q.list.filter(i=>corect(GRILE[i],Q.ans[i])).length;
  $("#gr").innerHTML=`<div class="box"><h2>${ok} din ${Q.list.length} corecte</h2><p class="muted">Greșelile intră automat în „Greșelile mele”.</p></div>`;Q=null;renderAcasa();
 }
 function finishSim(){
  clearInterval(timer);if(!Q)return;
- const L=Q.list, ok=L.filter(i=>Q.ans[i]===GRILE[i].a).length;
- L.forEach(i=>{if(Q.ans[i]!==undefined)S.q[GID[i]]={ok:Q.ans[i]===GRILE[i].a,t:Date.now()}});save();
+ const L=Q.list, ok=L.filter(i=>corect(GRILE[i],Q.ans[i])).length;
+ L.forEach(i=>{if(Q.ans[i]!==undefined)S.q[GID[i]]={ok:corect(GRILE[i],Q.ans[i]),t:Date.now()}});save();
  const nota=(1+ok*9/L.length).toFixed(2);
  $("#gr").innerHTML=`<div class="box"><h2>Rezultat simulare: ${ok}/${L.length} · nota orientativă ${nota}</h2><p class="muted">Nota e calculată de aplicație (1 + 9 × proporția corectă), nu după baremul comisiei.</p>`+
-  L.map((i,k)=>{const g=GRILE[i],a=Q.ans[i];return `<div class="art"><b>${k+1}. ${esc(g.q)}</b><p class="${a===g.a?"":"red"}">Răspunsul tău: ${a===undefined?"—":esc(g.o[a])}</p>${a===g.a?"":`<p>Corect: <b>${esc(g.o[g.a])}</b></p>`}<p class="nota muted">${esc(g.e)}</p>${legeHTML(g.s,g.r)}</div>`}).join("")+`</div>`;
+  L.map((i,k)=>{const g=GRILE[i],a=Q.ans[i];return `<div class="art"><b>${k+1}. ${esc(g.q)}</b><p class="${corect(g,a)?"":"red"}">Răspunsul tău: ${esc(raspTxt(g,a))}</p>${corect(g,a)?"":`<p>Corect: <b>${esc(bunTxt(g))}</b></p>`}<p class="nota muted">${esc(g.e)}</p>${legeHTML(g.s,g.r)}</div>`}).join("")+`</div>`;
   grDerulez=true;Q=null;renderAcasa();grSus();
 }
 
@@ -619,7 +632,7 @@ document.addEventListener("change",e=>{const t=e.target;if(t.dataset.exb!==undef
 
 /* ---------- subiecte oficiale (date la concursurile ANP, cu baremul din legea de azi) ---------- */
 const OFA=(window.OFICIALE||[]).filter(o=>{const d=docById(o.doc);return d&&d.b.some(b=>b.t==="a"&&b.n===o.art)});
-const OFT=(window.OFICIALE_TEXT||[]).filter(o=>o.tip==="speta"||["prof","evid"].includes((window.POST||{}).id));
+const OFT=(window.OFICIALE_TEXT||[]).filter(o=>o.tip==="speta"||(window.POST||{}).id==="prof");
 const ofArt=o=>docById(o.doc).b.find(b=>b.t==="a"&&b.n===o.art);
 const ofGet=k=>OFA.find(x=>x.k===k)||OFT.find(x=>x.k===k);
 function ofRows(o){
@@ -802,7 +815,11 @@ document.addEventListener("change",e=>{const t=e.target;if(t.dataset.ped!==undef
 /* ---------- surse în liste ---------- */
 const optSurse=extra=>`<option value="toate">Toate sursele</option>`+(COM.size?`<option value="COMUN">Materia comună (și pentru ${NUME2})</option>`:"")+SURSE.filter(s=>extra(s.id)).map(s=>`<option value="${s.id}">${esc(s.nume)}</option>`).join("");
 const fcSurse=()=>{const v=$("#fcSrc").value;$("#fcSrc").innerHTML=optSurse(id=>CARDS.some(c=>c.s===id));if([...$("#fcSrc").options].some(o=>o.value===v))$("#fcSrc").value=v};fcSurse();
-$("#grSrc").innerHTML=optSurse(id=>GRILE.some(g=>g.s===id))+(GRILE.some(g=>g.s==="CONC")?`<option value="CONC">Despre concurs</option>`:"");simEticheta();
+/* grilele din lecțiile de legislație intră în exersare (sursa „LEC”), cu răspunsuri multiple */
+{const pl=t=>String(t||"").replace(/\*\*/g,"").replace(/\[\[([^\]]+)\]\]/g,(m,k)=>"("+k.split(/\s*;\s*/).map(x=>{const [d,n]=x.split(":");return `art. ${n||""} din ${(docById(d)||{}).scurt||d}`}).join("; ")+")");
+ for(const L of window.LECTII||[])for(const g of L.grile||[]){const x={s:"LEC",r:"Lecția "+L.nr,q:pl(g.q),o:g.o.map(pl),a:g.a.length===1?g.a[0]:g.a.slice(),e:pl(g.e)+` (Grilă din lecția ${L.nr}: ${pl(L.titlu)}.)`,lec:L.nr};GRILE.push(x);GID.push("g"+hsh("LEC|"+x.q))}}
+$("#grSrc").innerHTML=optSurse(id=>GRILE.some(g=>g.s===id))+(GRILE.some(g=>g.s==="LEC")?`<option value="LEC">Grilele din lecții</option>`:"")+(GRILE.some(g=>g.s==="CONC")?`<option value="CONC">Despre concurs</option>`:"");simEticheta();
+document.addEventListener("click",e=>{const b=e.target.closest("[data-lecgr]");if(!b)return;e.preventDefault();const n=+b.dataset.lecgr,l=GRILE.map((g,i)=>i).filter(i=>GRILE[i].lec===n);if(!l.length)return;location.hash="grile";setTimeout(()=>startQuiz(l,"ant"),60)});
 $("#fcSrc").onchange=$("#fcTip").onchange=fcNext;
 
 /* ---------- testarea psihologică: exerciții de încălzire (generate, nu testele ANP) ---------- */
