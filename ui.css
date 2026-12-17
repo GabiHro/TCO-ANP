@@ -199,3 +199,16 @@ a.btnl{display:inline-block;text-decoration:none;border:1px solid var(--line);bo
 .lLst{list-style:none;padding:0}.lLst li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}.lLst li a{flex:1 1 260px}.lLst .muted{font-size:13px;flex:1 1 100%;padding-left:34px}
 .lNav{justify-content:space-between;margin:8px 0}
 .lec .lRef{color:var(--mute);font-size:.92em}.lec .lRef a{color:inherit}
+/* harta subiectelor oficiale și confuziile periculoase */
+.hm{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.hm button{font:inherit;font-size:13px;padding:3px 8px;border-radius:6px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;min-height:0;box-shadow:none}
+.hm button small{opacity:.75;margin-left:3px}
+.hm .h1{background:color-mix(in srgb,var(--red) 10%,var(--paper))}
+.hm .h2{background:color-mix(in srgb,var(--red) 24%,var(--paper))}
+.hm .h3{background:color-mix(in srgb,var(--red) 42%,var(--paper))}
+.hm .h4{background:color-mix(in srgb,var(--red) 65%,var(--paper));color:#fff}
+.hm .ok{outline:2px solid var(--ok);outline-offset:1px}
+.hm .sl{outline:2px dashed var(--warn);outline-offset:1px}
+.cf td,.cf th{padding:6px 8px;vertical-align:top;border-bottom:1px solid var(--line);text-align:left}
+.cf{border-collapse:collapse;width:100%;margin:6px 0}
+mark.cfm{background:var(--hlg);color:inherit;padding:0 1px}

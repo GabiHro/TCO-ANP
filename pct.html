@@ -274,7 +274,7 @@ textarea{min-height:90px}
  <p class="lede">Repetiție spațiată: cardurile pe care le știi revin rar, cele grele revin mâine. „Articole” îți cere să-ți amintești conținutul unui articol; „Completare” ascunde un termen sau un număr din text.</p>
  <div class="row" style="margin-bottom:14px">
   <label>Sursa <select id="fcSrc"></select></label>
-  <label>Tip <select id="fcTip"><option value="toate">Toate</option><option value="c">Completare (termene, cifre)</option><option value="a">Articole</option><option value="x">Greșeli din examenul final</option></select></label>
+  <label>Tip <select id="fcTip"><option value="toate">Toate</option><option value="c">Completare (termene, cifre)</option><option value="a">Articole</option><option value="x">Greșeli din examenul final</option><option value="b">Formulări din barem (subiecte oficiale)</option></select></label>
   <span class="muted" id="fcStat"></span>
  </div>
  <div class="box card" id="fc"></div>
@@ -302,6 +302,18 @@ textarea{min-height:90px}
  <h1>Examen final – proba scrisă</h1>
  <p class="lede">Simulare după modelul probelor scrise date de ANP la concursurile PCT: subiecte cu răspuns redactat („Precizați 10 atribuții…”, „Enumerați…”, „Definiți…”) și o speță, corectate după un <b>barem pe elemente</b>, cu <b>1 punct din oficiu</b>. Scrii răspunsurile, predai lucrarea, apoi te corectezi după barem.</p>
  <div id="ex"></div>
+</section>
+
+<section data-v="confuzii">
+ <h1>Confuzii periculoase</h1>
+ <p class="lede">Termene și cifre din bibliografie care seamănă între ele și se încurcă ușor. Le vezi una lângă alta, cu textul exact din lege, apoi te testezi: greșelile rămân reținute ca la grile.</p>
+ <div id="conf"></div>
+</section>
+
+<section data-v="slabe">
+ <h1>Punctele slabe</h1>
+ <p class="lede">Tot ce ai greșit în aplicație, adunat într-un singur loc: grile, subiecte oficiale, examenul final, flashcardurile, proba la calculator și interviul. Începe cu actele și articolele din capul listei.</p>
+ <div id="slabe"></div>
 </section>
 
 <section data-v="oficiale">
@@ -348,6 +360,7 @@ document.addEventListener("click",e=>{const a=e.target.closest(".posturi a[data-
 <script src="date/psiho-banca-situatii.js"></script>
 <script src="date/psiho-banca-frustrare.js"></script>
 <script src="date/subiecte-oficiale.js"></script>
+<script src="date/confuzii.js"></script>
 <script src="date/subiecte-oficiale-text.js"></script>
 <script src="date/pct/sinteze.js"></script>
 <script src="date/pct/caiet.js"></script>
